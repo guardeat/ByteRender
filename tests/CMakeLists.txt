@@ -1,0 +1,38 @@
+bytee_render_fetch_doctest()
+
+# One ctest entry per test file (doctest's source file filter), so ctest reports and runs them separately. LABELS gpu:
+# needs a GPU (ctest -LE gpu skips them).
+function(bytee_render_add_test_executable name)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "LABELS" "SOURCES;LIBRARIES")
+    add_executable(${name} main.cpp ${arg_SOURCES})
+    target_link_libraries(${name} PRIVATE bytee_render_doctest ${arg_LIBRARIES})
+    bytee_render_configure_target(${name})
+    foreach(source IN LISTS arg_SOURCES)
+        get_filename_component(stem "${source}" NAME_WE)
+        get_filename_component(file "${source}" NAME) # alone: compilers write the directories with / or \\
+        add_test(NAME ${name}.${stem} COMMAND ${name} "--source-file=*${file}")
+        # A filter that selects nothing would pass silently.
+        set_tests_properties(${name}.${stem} PROPERTIES
+            FAIL_REGULAR_EXPRESSION "test cases: +0 [|]"
+            LABELS "${arg_LABELS}"
+        )
+    endforeach()
+endfunction()
+
+# Plain data and functions: no GPU.
+bytee_render_add_test_executable(bytee_render_tests
+    SOURCES test_color.cpp
+    LIBRARIES bytee::render
+)
+
+# What is drawn, without a window. "support/..." are ByteGPU's test helpers: the device fixture, which fails a test on any
+# warning of the validation layer, and image comparison.
+bytee_render_add_test_executable(bytee_render_image_tests
+    SOURCES image/test_color_output.cpp
+    LIBRARIES bytee::render
+    LABELS gpu
+)
+target_include_directories(bytee_render_image_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
+bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::shaders
+    SOURCES shaders/fullscreen.vert shaders/solid.frag
+)

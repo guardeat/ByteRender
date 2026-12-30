@@ -1,0 +1,66 @@
+# Dependencies, pinned by SHA-256: ByteMath and ByteGPU; doctest for tests.
+
+# Populate directly instead of through a sub-build, whose own cache records absolute paths: after the project directory
+# is moved, `cmake --fresh` is then enough (CMake 3.30+; older versions need the build directory deleted).
+if(POLICY CMP0168)
+    cmake_policy(SET CMP0168 NEW)
+endif()
+include(FetchContent)
+
+# The source directory of a ByteEngine library: `dir`, or the pinned commit when it is empty. The caller adds it by hand
+# because FetchContent_Declare knows EXCLUDE_FROM_ALL only since CMake 3.28.
+function(bytee_render_find_library out_dir library dir commit sha256)
+    if(NOT dir)
+        string(TOLOWER "${library}" name)
+        FetchContent_Declare(${name}
+            URL https://github.com/guardeat/${library}/archive/${commit}.tar.gz
+            URL_HASH SHA256=${sha256}
+            SOURCE_SUBDIR do-not-build
+        )
+        FetchContent_MakeAvailable(${name})
+        set(dir "${${name}_SOURCE_DIR}")
+    elseif(NOT EXISTS "${dir}/CMakeLists.txt")
+        message(FATAL_ERROR "${library} not found in '${dir}'")
+    endif()
+    set(${out_dir} "${dir}" PARENT_SCOPE)
+endfunction()
+
+# ByteMath: header-only, unless the parent project already provides bytee::math.
+function(bytee_render_add_bytemath)
+    if(TARGET bytee::math)
+        return()
+    endif()
+    bytee_render_find_library(source_dir ByteMath "${BYTEE_RENDER_BYTEMATH_DIR}"
+        da0c4bc5ce6247b3a736b679a5076e192ec36e1d
+        a1b3a8b280e2a25eb46ea9e1a62161cc94cd596616299362a92ca0ce54fef6cb)
+    add_subdirectory("${source_dir}" "${PROJECT_BINARY_DIR}/_deps/bytemath" EXCLUDE_FROM_ALL)
+endfunction()
+
+# ByteGPU: the RHI and the render graph, unless the parent project already provides them. Sets <out_dir> to its source
+# directory, whose test helpers our tests use.
+function(bytee_render_add_bytegpu out_dir)
+    if(TARGET bytee::gpu_graph)
+        get_target_property(graph_dir bytee_gpu_graph SOURCE_DIR)
+        set(${out_dir} "${graph_dir}/../.." PARENT_SCOPE)
+        return()
+    endif()
+    bytee_render_find_library(source_dir ByteGPU "${BYTEE_RENDER_BYTEGPU_DIR}"
+        c3c60a0a569e69fdcb605aea1376db0f14f3b07e
+        5695542786bb88e1ca67c1c3465570b683d92efca7f6ae7b12ba76b67314230f)
+    add_subdirectory("${source_dir}" "${PROJECT_BINARY_DIR}/_deps/bytegpu" EXCLUDE_FROM_ALL)
+    set(${out_dir} "${source_dir}" PARENT_SCOPE)
+endfunction()
+
+# doctest: header-only test framework; its own CMake is not used.
+function(bytee_render_fetch_doctest)
+    FetchContent_Declare(doctest
+        URL https://github.com/doctest/doctest/archive/refs/tags/v2.4.12.tar.gz
+        URL_HASH SHA256=73381c7aa4dee704bd935609668cf41880ea7f19fa0504a200e13b74999c2d70
+        SOURCE_SUBDIR do-not-build
+    )
+    FetchContent_MakeAvailable(doctest)
+    add_library(bytee_render_doctest INTERFACE)
+    target_include_directories(bytee_render_doctest SYSTEM INTERFACE "${doctest_SOURCE_DIR}")
+    # doctest only declares std::ostream by default, which MSVC's standard library does not get along with.
+    target_compile_definitions(bytee_render_doctest INTERFACE DOCTEST_CONFIG_USE_STD_HEADERS)
+endfunction()

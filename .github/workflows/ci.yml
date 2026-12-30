@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push replaces the runs of an older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Everything, including the GPU tests: Mesa's lavapipe is a complete Vulkan driver on the CPU.
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container: gcc:15
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, release, asan]
+    name: Linux ${{ matrix.preset }} (GCC 15, lavapipe)
+    env:
+      CXX: g++
+    steps:
+      - uses: actions/checkout@v5
+      - run: >-
+          apt-get update && apt-get install -y --no-install-recommends cmake make pkgconf
+          glslang-tools libvulkan1 vulkan-validationlayers vulkan-tools mesa-vulkan-drivers
+          libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libwayland-dev libwayland-bin
+          libxkbcommon-dev wayland-protocols
+      - run: vulkaninfo --summary
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel 4 -- -k
+      - run: LSAN_OPTIONS="suppressions=$PWD/build/${{ matrix.preset }}/_deps/bytegpu-src/tools/sanitizers/lsan.supp" ctest --preset ${{ matrix.preset }}
+
+  # Without the GPU tests: Linux runs them, and macOS is where they run during development.
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, release]
+    name: macOS ${{ matrix.preset }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install glslang
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel
+      - run: ctest --preset ${{ matrix.preset }} -LE gpu
+
+  # No GPU and no Vulkan driver: without the GPU tests.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, release]
+    name: Windows ${{ matrix.preset }} (MSVC)
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install the Vulkan SDK
+        shell: pwsh
+        run: |
+          curl.exe -fsSLo "$env:RUNNER_TEMP\vulkan_sdk.exe" https://sdk.lunarg.com/sdk/download/1.4.363.0/windows/vulkan_sdk.exe
+          $setup = Start-Process -Wait -PassThru "$env:RUNNER_TEMP\vulkan_sdk.exe" "--root C:\VulkanSDK --accept-licenses --default-answer --confirm-command install"
+          if ($setup.ExitCode -ne 0) { exit $setup.ExitCode }
+          "VULKAN_SDK=C:\VulkanSDK" >> $env:GITHUB_ENV
+      - name: Configure, build and test
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cmake --preset ${{ matrix.preset }} -G Ninja || exit /b 1
+          cmake --build --preset ${{ matrix.preset }} -- -k 0 || exit /b 1
+          ctest --preset ${{ matrix.preset }} -LE gpu

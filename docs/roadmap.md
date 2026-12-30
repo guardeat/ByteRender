@@ -5,7 +5,7 @@ commit. Features are validated by headless image tests first.
 
 ## Phase 1 — A picture, fast
 - [x] **Step 0 — Rules & design.** `CLAUDE.md`, `docs/architecture.md`, `docs/roadmap.md`.
-- [ ] **Step 1 — Build system.** CMake, presets, ByteGPU and ByteMath from siblings or pinned, shaders, doctest, GPU test
+- [x] **Step 1 — Build system.** CMake, presets, ByteGPU and ByteMath from siblings or pinned, shaders, doctest, GPU test
   fixture, CI on Linux (lavapipe), macOS and Windows. In ByteGPU: `bytee_add_shaders` for other projects.
 - [ ] **Step 2 — First picture.** `Assets` (meshes), `Frame`, `Camera`, `Renderer`: unlit meshes with a tint. Shapes (box,
   sphere, plane). Sample `01_shapes` in a BytePlatform window.
