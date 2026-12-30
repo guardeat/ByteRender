@@ -53,58 +53,84 @@ MaterialTable::MaterialTable(std::uint32_t capacity, const DefaultTextures& defa
     : materials_(capacity) {
     const TexturePool no_textures{0};
     gpu_materials_.push_back(to_gpu({.base_color = {0.5f, 0.5f, 0.5f}}, no_textures, defaults));
+    slots_.push_back({.has_material = true}); // k_plain_material
 }
 
 MaterialId MaterialTable::add(const MaterialDesc& desc, const TexturePool& textures, const DefaultTextures& defaults) {
-    const MaterialId id = materials_.insert(desc);
+    const MaterialId id = materials_.insert(Material{.desc = desc});
     if (id.is_valid()) {
-        materials_.get(id).debug_name = {}; // the caller's text; nothing here outlives it
-        write(id, desc, textures, defaults);
+        Material& material = materials_.get(id);
+        material.desc.debug_name = {}; // the caller's text; nothing here outlives it
+        material.slot = take_slot();
+        write(material.slot, to_gpu(desc, textures, defaults));
     }
     return id;
 }
 
 void MaterialTable::set(MaterialId id, const MaterialDesc& desc, const TexturePool& textures,
                         const DefaultTextures& defaults) {
-    if (MaterialDesc* material = materials_.try_get(id)) {
-        *material = desc;
-        material->debug_name = {};
-        write(id, desc, textures, defaults);
+    if (Material* material = materials_.try_get(id)) {
+        material->desc = desc;
+        material->desc.debug_name = {};
+        write(material->slot, to_gpu(desc, textures, defaults));
     }
 }
 
 void MaterialTable::remove(MaterialId id) {
-    if (materials_.contains(id)) {
+    if (const Material* material = materials_.try_get(id)) {
+        const std::uint32_t slot = material->slot;
         materials_.remove(id);
+        slots_[slot].has_material = false;
+        write(slot, gpu_materials_[k_plain_material]);
+        free_slot_if_unused(slot);
     }
 }
 
 void MaterialTable::forget_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults) {
-    materials_.for_each([&](MaterialId id, MaterialDesc& material) {
+    materials_.for_each([&](MaterialId, Material& material) {
         bool used = false;
         for (TextureId MaterialDesc::* member : k_texture_members) {
-            if (material.*member == texture) {
-                material.*member = {};
+            if (material.desc.*member == texture) {
+                material.desc.*member = {};
                 used = true;
             }
         }
         if (used) {
-            write(id, material, textures, defaults);
+            write(material.slot, to_gpu(material.desc, textures, defaults));
         }
     });
 }
 
-std::optional<std::uint32_t> MaterialTable::gpu_index(MaterialId id) const noexcept {
-    return materials_.contains(id) ? std::optional{id.index() + 1} : std::nullopt;
+std::uint32_t MaterialTable::slot(MaterialId id) const noexcept {
+    const Material* material = materials_.try_get(id);
+    return material != nullptr ? material->slot : k_plain_material;
 }
 
-void MaterialTable::write(MaterialId id, const MaterialDesc& desc, const TexturePool& textures,
-                          const DefaultTextures& defaults) {
-    const std::size_t index = std::size_t{id.index()} + 1;
-    if (gpu_materials_.size() <= index) {
-        gpu_materials_.resize(index + 1, gpu_materials_.front());
+void MaterialTable::remove_static_user(std::uint32_t slot) {
+    --slots_[slot].static_users;
+    free_slot_if_unused(slot);
+}
+
+std::uint32_t MaterialTable::take_slot() {
+    if (free_slots_.empty()) {
+        slots_.push_back({.has_material = true});
+        gpu_materials_.emplace_back();
+        return static_cast<std::uint32_t>(slots_.size() - 1);
     }
-    gpu_materials_[index] = to_gpu(desc, textures, defaults);
+    const std::uint32_t slot = free_slots_.back();
+    free_slots_.pop_back();
+    slots_[slot].has_material = true;
+    return slot;
+}
+
+void MaterialTable::free_slot_if_unused(std::uint32_t slot) {
+    if (!slots_[slot].has_material && slots_[slot].static_users == 0) {
+        free_slots_.push_back(slot);
+    }
+}
+
+void MaterialTable::write(std::uint32_t slot, const GpuMaterial& material) {
+    gpu_materials_[slot] = material;
     ++version_;
 }
 

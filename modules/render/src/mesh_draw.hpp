@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bytee/gpu/handles.hpp>
+#include <bytee/math/transform.hpp>
 
 #include <cstdint>
 
@@ -9,6 +10,11 @@ namespace bytee::render::detail {
 // Meshes that need another pipeline. A mirrored mesh (negative scale) shows the backs of its triangles.
 enum class MeshVariant : std::uint8_t { Regular, Mirrored };
 inline constexpr std::uint32_t k_mesh_variant_count = 2;
+
+[[nodiscard]] constexpr MeshVariant variant_of(const math::Transform& transform) noexcept {
+    const bool mirrored = transform.scale.x * transform.scale.y * transform.scale.z < 0.0f;
+    return mirrored ? MeshVariant::Mirrored : MeshVariant::Regular;
+}
 
 // Where the GPU finds a mesh.
 struct MeshGeometry {

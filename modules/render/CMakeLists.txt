@@ -18,6 +18,7 @@ add_library(bytee_render STATIC
     src/renderer_state.cpp
     src/scene_items.cpp
     src/scene_pass.cpp
+    src/static_group.cpp
     src/shapes.cpp
     src/texture_upload.cpp
     src/tone_map_pass.cpp

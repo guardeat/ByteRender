@@ -64,7 +64,8 @@ while (running) {
   map). Uploads and skinning happen once, culling once per view.
 - **Static groups** are for what never moves. `assets.add_static_group(objects)` uploads them once; `frame.add(group)`
   shows them all. They are divided into regions, so what is out of view is skipped a region at a time; the rest is
-  culled and drawn like any other object. No geometry is copied or merged, unlike classic static batching.
+  culled and drawn like any other object. No geometry is copied or merged, unlike classic static batching. A group that
+  outlives one of its meshes or materials behaves as any other object: without the mesh nothing, without the material grey.
 - Skinned objects bring their joint matrices (ByteAnimation's output) as a span; the frame copies them.
 
 ## 5. How a frame is drawn
@@ -105,7 +106,8 @@ masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
   benchmark shows the CPU pass to be the limit.
 
 Measured (`bytee_render_benchmarks`, one CPU thread, Apple M5 Pro): `draw()` with 100,000 objects of 100 meshes, about a tenth
-of them visible, takes 0.8 ms (target: under 1 ms); with 10,000 objects 0.08 ms. Recording the draw commands: 4 microseconds.
+of them visible, takes 0.65 ms (target: under 1 ms), and filling the frame 0.17 ms. The same objects as a static group: 0.08 ms
+together; a million static objects: 0.75 ms. Recording the draw commands: 3 microseconds.
 
 ## 7. Looking good by default
 - Metallic-roughness materials, as in glTF. Colors in the API are linear; `srgb(0xFFC457)` converts.

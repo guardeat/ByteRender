@@ -48,4 +48,8 @@ std::uint32_t pack_tint(math::Vec4 tint) noexcept {
            (to_unorm8(std::sqrt(math::saturate(tint.z))) << 16) | (to_unorm8(std::sqrt(math::saturate(tint.w))) << 24);
 }
 
+GpuInstance to_instance(const Object& object, std::uint32_t material_slot) noexcept {
+    return {.transform = object.transform, .material = material_slot, .tint = pack_tint(object.tint)};
+}
+
 } // namespace bytee::render::detail

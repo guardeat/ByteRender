@@ -31,6 +31,7 @@ core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc) {
         materials.push_back(*material);
     }
     Field field{.objects = {},
+                .group = {},
                 .camera = {.vertical_fov = math::radians(22.0f)}}; // 36 degrees wide: a tenth of a circle
     field.objects.reserve(desc.objects);
     for (std::uint32_t i = 0; i < desc.objects; ++i) {
@@ -41,6 +42,14 @@ core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc) {
                                  .transform = {.translation = {distance * std::sin(angle), fraction(engine) - 0.5f,
                                                                distance * std::cos(angle)},
                                                .rotation = math::from_axis_angle(math::axis::y, angle)}});
+    }
+    if (desc.is_static) {
+        core::Result<render::StaticGroupId> group = assets.add_static_group(field.objects);
+        if (!group) {
+            return std::move(group).error();
+        }
+        field.group = *group;
+        field.objects.clear();
     }
     return field;
 }

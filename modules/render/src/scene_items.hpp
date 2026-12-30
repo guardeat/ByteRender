@@ -18,8 +18,10 @@ namespace bytee::render::detail {
 struct SceneItem {
     Sphere bounds; // in the world
     std::uint32_t batch = 0;
-    std::uint32_t object = 0;              // in the frame
-    std::optional<std::uint32_t> instance; // on the GPU: only what some view shows is sent there
+    std::uint32_t object = 0; // in the frame, or in its static group
+    // Where the GPU finds it (instance_ref()). Static objects are there already, others are sent once a view shows
+    // them.
+    std::optional<std::uint32_t> instance;
 };
 
 // Objects that are drawn with one command.
@@ -49,13 +51,13 @@ public:
     template <class Function_>
         requires std::is_invocable_r_v<MeshGeometry, Function_&>
     void add(std::uint32_t object, const Sphere& bounds, std::uint32_t mesh_slot, MeshVariant variant,
-             Function_ geometry) {
+             std::optional<std::uint32_t> instance, Function_ geometry) {
         BatchEntry& entry = batch_entry(mesh_slot, variant);
         if (entry.frame != frame_) {
             entry = {.frame = frame_, .batch = static_cast<std::uint32_t>(batches_.size())};
             batches_.push_back({.geometry = geometry(), .variant = variant});
         }
-        items_.push_back({.bounds = bounds, .batch = entry.batch, .object = object, .instance = {}});
+        items_.push_back({.bounds = bounds, .batch = entry.batch, .object = object, .instance = instance});
     }
     void finish(); // sorts the batches: few changes of pipeline, then of buffers
 

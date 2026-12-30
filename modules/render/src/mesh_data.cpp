@@ -15,6 +15,12 @@ bool is_finite(math::Vec3 v) noexcept {
 
 } // namespace
 
+bool is_finite(const math::Transform& transform) noexcept {
+    const math::Quat& rotation = transform.rotation;
+    return is_finite(transform.translation) && is_finite(transform.scale) &&
+           std::isfinite(rotation.x + rotation.y + rotation.z + rotation.w);
+}
+
 core::Result<void> validate(const MeshDesc& desc) {
     if (desc.vertices.empty() || desc.indices.empty() || desc.indices.size() % 3 != 0) {
         return core::make_error(core::ErrorCode::InvalidArgument,

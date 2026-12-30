@@ -1,31 +1,22 @@
 #pragma once
 
-#include <bytee/math/transform.hpp>
 #include <bytee/math/vec.hpp>
 #include <bytee/render/ids.hpp>
 #include <bytee/render/lights.hpp>
+#include <bytee/render/object.hpp>
 
-#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
 
 namespace bytee::render {
 
-// One mesh at one place.
-struct Object {
-    MeshId mesh;
-    MaterialId material; // none: plain grey
-    math::Transform transform;
-    math::Vec4 tint{1.0f, 1.0f, 1.0f, 1.0f}; // multiplies the base color; linear, 0 to 1
-    std::uint64_t tag = 0;                   // the caller's own name for it; only ever handed back
-};
-
 // Everything visible at one moment, as plain data: it refers to nothing but assets, so it can be filled on one thread
 // and drawn on another, copied and drawn again. Keep one and clear() it: its memory is reused.
 class Frame {
 private:
     std::vector<Object> objects_;
+    std::vector<StaticGroupId> static_groups_;
 
 public:
     std::optional<Sun> sun;
@@ -36,8 +27,10 @@ public:
     void clear() noexcept;
 
     void add(const Object& object) { objects_.push_back(object); }
+    void add(StaticGroupId group) { static_groups_.push_back(group); }
 
     [[nodiscard]] std::span<const Object> objects() const noexcept { return objects_; }
+    [[nodiscard]] std::span<const StaticGroupId> static_groups() const noexcept { return static_groups_; }
 };
 
 } // namespace bytee::render

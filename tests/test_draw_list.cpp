@@ -36,7 +36,7 @@ detail::SceneItems make_scene(const std::vector<TestObject>& objects) {
     detail::SceneItems scene;
     scene.begin_frame(objects.size());
     for (std::uint32_t i = 0; i < objects.size(); ++i) {
-        scene.add(i, {.center = {objects[i].x, 0.0f, 0.0f}, .radius = 0.1f}, objects[i].mesh, objects[i].variant,
+        scene.add(i, {.center = {objects[i].x, 0.0f, 0.0f}, .radius = 0.1f}, objects[i].mesh, objects[i].variant, {},
                   [&] { return geometry_of(objects[i].mesh); });
     }
     scene.finish();

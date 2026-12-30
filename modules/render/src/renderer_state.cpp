@@ -1,5 +1,6 @@
 #include "renderer_state.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace bytee::render::detail {
@@ -15,11 +16,6 @@ MeshGeometry geometry_of(const Mesh& mesh, const GeometryStore& store) noexcept 
             .first_index = mesh.geometry.indices.first,
             .index_count = mesh.geometry.indices.count,
             .first_vertex = mesh.geometry.vertices.first};
-}
-
-MeshVariant variant_of(const math::Transform& transform) noexcept {
-    const bool mirrored = transform.scale.x * transform.scale.y * transform.scale.z < 0.0f;
-    return mirrored ? MeshVariant::Mirrored : MeshVariant::Regular;
 }
 
 float aspect_of(core::Extent3D extent) noexcept {
@@ -42,49 +38,99 @@ core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Fra
         return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} views, not 1 to {}", views.size(),
                                 k_max_views);
     }
+    if (frame.objects().size() > k_max_instances) {
+        return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} objects, more than {}",
+                                frame.objects().size(), k_max_instances);
+    }
     assets_.begin_draw();
     buffer_index_ = (buffer_index_ + 1) % static_cast<std::uint32_t>(buffers_.size());
-    const auto extent_of = [&graph](const View& view) { return graph.texture(view.target).desc.extent; };
     {
         const AssetStore::Reader assets{assets_};
-        collect_items(frame.objects(), assets);
         BYTEE_TRY(write_materials(assets.materials()));
-
-        const auto to_instance = [&](std::uint32_t index) -> GpuInstance {
-            const Object& object = frame.objects()[index];
-            return {.transform = object.transform,
-                    .material = assets.materials().gpu_index(object.material).value_or(k_plain_material),
-                    .tint = pack_tint(object.tint)};
-        };
-        instances_.clear();
-        for (std::uint32_t i = 0; i < views.size(); ++i) {
-            const core::Extent3D extent = extent_of(views[i]);
-            pictures_[i].objects.cull(items_.items(), camera_volume(views[i].camera, aspect_of(extent), extent.height));
-            pictures_[i].objects.build(items_, instances_, to_instance);
-        }
+        find_visible(graph, frame, views, assets);
     }
-    core::Result<std::uint64_t> instances =
-        buffers_[buffer_index_].instances.write(device_, "instances", instances_.instances());
-    if (!instances) {
-        return std::move(instances).error();
+    core::Result<std::uint64_t> instance_lists = write_instances();
+    if (!instance_lists) {
+        return std::move(instance_lists).error();
     }
     for (std::uint32_t i = 0; i < views.size(); ++i) {
-        BYTEE_TRY(write_view(frame, views[i].camera, extent_of(views[i]), i, *instances));
+        const core::Extent3D extent = graph.texture(views[i].target).desc.extent;
+        BYTEE_TRY(write_view(frame, views[i].camera, extent, i, *instance_lists));
         add_passes(graph, views[i], i);
     }
     return {};
 }
 
-void RendererState::collect_items(std::span<const Object> objects, const AssetStore::Reader& assets) {
-    items_.begin_frame(objects.size());
+void RendererState::find_visible(gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views,
+                                 const AssetStore::Reader& assets) {
+    for (std::size_t i = 0; i < views.size(); ++i) {
+        const core::Extent3D extent = graph.texture(views[i].target).desc.extent;
+        volumes_[i] = camera_volume(views[i].camera, aspect_of(extent), extent.height);
+    }
+    const std::span<const CullVolume> volumes = std::span{volumes_}.first(views.size());
+
+    items_.begin_frame(frame.objects().size());
+    instance_lists_.assign(1, 0); // k_frame_instances: written last
+    collect_objects(frame.objects(), assets);
+    for (const StaticGroupId id : frame.static_groups()) {
+        const StaticGroup* group = assets.static_group(id);
+        if (group != nullptr && instance_lists_.size() < k_max_instance_lists) {
+            collect_static_group(*group, volumes, assets);
+        }
+    }
+    items_.finish();
+
+    instances_.clear();
+    for (std::size_t i = 0; i < volumes.size(); ++i) {
+        pictures_[i].objects.cull(items_.items(), volumes[i]);
+        pictures_[i].objects.build(items_, instances_, [&](std::uint32_t index) {
+            const Object& object = frame.objects()[index];
+            return to_instance(object, assets.materials().slot(object.material));
+        });
+    }
+}
+
+void RendererState::collect_objects(std::span<const Object> objects, const AssetStore::Reader& assets) {
     for (std::uint32_t i = 0; i < objects.size(); ++i) {
         const Object& object = objects[i];
         if (const Mesh* mesh = assets.mesh(object.mesh)) {
             items_.add(i, transform_sphere(object.transform, mesh->bounds), object.mesh.index(),
-                       variant_of(object.transform), [&] { return geometry_of(*mesh, assets.geometry()); });
+                       variant_of(object.transform), {}, [&] { return geometry_of(*mesh, assets.geometry()); });
         }
     }
-    items_.finish();
+}
+
+// Whole regions first: the views' own culling then only sees objects near what they show.
+void RendererState::collect_static_group(const StaticGroup& group, std::span<const CullVolume> volumes,
+                                         const AssetStore::Reader& assets) {
+    const auto list = static_cast<std::uint32_t>(instance_lists_.size());
+    instance_lists_.push_back(group.instances_address);
+    for (const StaticRegion& region : group.regions) {
+        const bool visible = std::ranges::any_of(volumes, [&region](const CullVolume& volume) {
+            const SphereTest test = test_sphere(volume, region.bounds);
+            return test.in_front && test.in_view;
+        });
+        if (!visible) {
+            continue;
+        }
+        for (std::uint32_t i = region.items.first; i < region.items.first + region.items.count; ++i) {
+            const StaticItem& item = group.items[i];
+            if (const Mesh* mesh = assets.mesh(item.mesh)) {
+                items_.add(i, item.bounds, item.mesh.index(), item.variant, instance_ref(list, i),
+                           [&] { return geometry_of(*mesh, assets.geometry()); });
+            }
+        }
+    }
+}
+
+core::Result<std::uint64_t> RendererState::write_instances() {
+    FrameBuffers& buffers = buffers_[buffer_index_];
+    core::Result<std::uint64_t> instances = buffers.instances.write(device_, "instances", instances_.instances());
+    if (!instances) {
+        return instances;
+    }
+    instance_lists_[k_frame_instances] = *instances;
+    return buffers.instance_lists.write(device_, "instance lists", std::span{std::as_const(instance_lists_)});
 }
 
 // Materials rarely change: each frame in flight has its copy and writes it again only then.
@@ -104,7 +150,7 @@ core::Result<void> RendererState::write_materials(const MaterialTable& materials
 }
 
 core::Result<void> RendererState::write_view(const Frame& frame, const Camera& camera, core::Extent3D extent,
-                                             std::uint32_t index, std::uint64_t instances) {
+                                             std::uint32_t index, std::uint64_t instance_lists) {
     FrameBuffers& buffers = buffers_[buffer_index_];
     core::Result<std::uint64_t> visible =
         buffers.visible[index].write(device_, "visible instances", pictures_[index].objects.visible_instances());
@@ -114,7 +160,7 @@ core::Result<void> RendererState::write_view(const Frame& frame, const Camera& c
     const Sun sun = frame.sun.value_or(Sun{.intensity = 0.0f});
     const GpuView data{.view_projection = view_projection(camera, aspect_of(extent)),
                        .visible = *visible,
-                       .instances = instances,
+                       .instance_lists = instance_lists,
                        .materials = buffers.materials_address,
                        .camera_position = camera.position,
                        .material_sampler = gpu::bindless_index(material_sampler_),

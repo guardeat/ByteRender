@@ -11,7 +11,7 @@ commit. Features are validated by headless image tests first.
   sphere, plane). Sample `01_shapes` in a BytePlatform window.
 - [x] **Step 3 — Materials and sun.** Metallic-roughness materials, textures with mips, sun, tone mapping.
 - [x] **Step 4 — Many objects.** Culling, sorting, one draw per mesh; benchmark and zero-allocation test.
-- [ ] **Step 5 — Static groups.** Objects uploaded once, divided into regions; measured against Step 4's benchmark.
+- [x] **Step 5 — Static groups.** Objects uploaded once, divided into regions; measured against Step 4's benchmark.
 - [ ] **Step 6 — Why is it not visible.** `explain()` and `report()`.
 
 ## Phase 2 — Looking good

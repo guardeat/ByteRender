@@ -14,7 +14,7 @@
 
 namespace bytee::render::detail {
 
-// The instances some view shows, each once however many views show it.
+// The frame's own instances that some view shows, each once however many views show it.
 class InstanceList {
 private:
     std::vector<GpuInstance> instances_;
@@ -26,7 +26,7 @@ public:
         requires std::is_invocable_r_v<GpuInstance, Function_&, std::uint32_t>
     [[nodiscard]] std::uint32_t place(SceneItem& item, Function_& to_instance) {
         if (!item.instance) {
-            item.instance = static_cast<std::uint32_t>(instances_.size());
+            item.instance = instance_ref(k_frame_instances, static_cast<std::uint32_t>(instances_.size()));
             instances_.push_back(to_instance(item.object));
         }
         return *item.instance;

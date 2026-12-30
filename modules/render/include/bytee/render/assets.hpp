@@ -6,11 +6,13 @@
 #include <bytee/render/ids.hpp>
 #include <bytee/render/material.hpp>
 #include <bytee/render/mesh.hpp>
+#include <bytee/render/object.hpp>
 #include <bytee/render/texture.hpp>
 
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 
 namespace bytee::render {
 
@@ -25,6 +27,7 @@ struct AssetLimits {
     std::uint32_t meshes = 1u << 16;
     std::uint32_t textures = 1u << 14;
     std::uint32_t materials = 1u << 16;
+    std::uint32_t static_groups = 1u << 12;
 };
 
 // What lives longer than a frame, named by ids. Owned by a Renderer. Thread-safe: load on any thread while another
@@ -50,9 +53,14 @@ public:
     // Changes a material wherever it is used, from the next draw on. Fails with InvalidArgument.
     [[nodiscard]] core::Result<void> set_material(MaterialId material, const MaterialDesc& desc);
 
+    // Objects that never move, up to a million: kept on the GPU, and shown by naming the group in the frame. What is
+    // out of view is skipped many at a time. Changing one means adding a new group.
+    [[nodiscard]] core::Result<StaticGroupId> add_static_group(std::span<const Object> objects);
+
     void remove(MeshId mesh);
-    void remove(TextureId texture); // materials that use it do without
-    void remove(MaterialId material);
+    void remove(TextureId texture);   // materials that use it do without
+    void remove(MaterialId material); // objects that use it are plain grey
+    void remove(StaticGroupId group);
 
     [[nodiscard]] std::optional<Sphere> bounds(MeshId mesh) const; // none: there is no such mesh
 

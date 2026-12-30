@@ -9,7 +9,6 @@
 #include <bytee/render/material.hpp>
 
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 namespace bytee::render::detail {
@@ -29,8 +28,21 @@ inline constexpr std::uint32_t k_plain_material = 0; // of objects without a mat
 // Materials as given and as the GPU reads them, always both.
 class MaterialTable {
 private:
-    core::Pool<MaterialDesc, MaterialTag> materials_;
-    std::vector<GpuMaterial> gpu_materials_;
+    struct Material {
+        MaterialDesc desc;
+        std::uint32_t slot = 0;
+    };
+    // A place in the GPU's list. Static groups have it written into their instances, so it outlives a removed material
+    // until the last of them is gone.
+    struct Slot {
+        std::uint32_t static_users = 0;
+        bool has_material = false;
+    };
+
+    core::Pool<Material, MaterialTag> materials_;
+    std::vector<GpuMaterial> gpu_materials_; // by slot
+    std::vector<Slot> slots_;
+    std::vector<std::uint32_t> free_slots_;
     std::uint64_t version_ = 1; // changes with every change
 
 public:
@@ -44,12 +56,17 @@ public:
     void forget_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults);
 
     [[nodiscard]] std::uint32_t capacity() const noexcept { return materials_.capacity(); }
-    [[nodiscard]] std::optional<std::uint32_t> gpu_index(MaterialId id) const noexcept;
+    [[nodiscard]] std::uint32_t
+    slot(MaterialId id) const noexcept; // of no material, or a removed one: k_plain_material
+    void add_static_user(std::uint32_t slot) { ++slots_[slot].static_users; }
+    void remove_static_user(std::uint32_t slot);
     [[nodiscard]] const std::vector<GpuMaterial>& gpu_materials() const noexcept { return gpu_materials_; }
     [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
 
 private:
-    void write(MaterialId id, const MaterialDesc& desc, const TexturePool& textures, const DefaultTextures& defaults);
+    [[nodiscard]] std::uint32_t take_slot();
+    void free_slot_if_unused(std::uint32_t slot);
+    void write(std::uint32_t slot, const GpuMaterial& material);
 };
 
 } // namespace bytee::render::detail

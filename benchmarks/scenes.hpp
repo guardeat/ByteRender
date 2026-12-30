@@ -6,19 +6,22 @@
 #include <bytee/render/frame.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace bytee::benchmarks {
 
 // A field of small objects around the camera, which sees about a tenth of them.
 struct Field {
-    std::vector<render::Object> objects;
+    std::vector<render::Object> objects; // empty if they are a static group
+    std::optional<render::StaticGroupId> group;
     render::Camera camera;
 };
 
 struct FieldDesc {
     std::uint32_t objects = 0;
     std::uint32_t meshes = 0;
+    bool is_static = false;
 };
 
 [[nodiscard]] core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc);

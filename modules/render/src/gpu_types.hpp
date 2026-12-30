@@ -5,6 +5,7 @@
 #include <bytee/math/mat.hpp>
 #include <bytee/math/transform.hpp>
 #include <bytee/math/vec.hpp>
+#include <bytee/render/object.hpp>
 
 #include <cstdint>
 
@@ -38,11 +39,22 @@ struct GpuMaterial {
 };
 static_assert(sizeof(GpuMaterial) == 52);
 
+// How shaders find an instance: which list it is in (the frame's own, or a static group's) and where. Packed in 32
+// bits.
+inline constexpr std::uint32_t k_instance_index_bits = 20;
+inline constexpr std::uint32_t k_max_instances = 1u << k_instance_index_bits;
+inline constexpr std::uint32_t k_max_instance_lists = 1u << (32 - k_instance_index_bits);
+inline constexpr std::uint32_t k_frame_instances = 0; // the first list
+
+[[nodiscard]] constexpr std::uint32_t instance_ref(std::uint32_t list, std::uint32_t index) noexcept {
+    return (list << k_instance_index_bits) | index;
+}
+
 // What a picture's passes share.
 struct GpuView {
     math::Mat4 view_projection;
     std::uint64_t visible = 0; // device addresses
-    std::uint64_t instances = 0;
+    std::uint64_t instance_lists = 0;
     std::uint64_t materials = 0;
     math::Vec3 camera_position;
     std::uint32_t material_sampler = 0; // bindless index
@@ -60,6 +72,7 @@ struct GpuDraw { // push constants
 
 [[nodiscard]] std::uint32_t pack_direction(math::Vec3 direction) noexcept; // unit length
 [[nodiscard]] std::uint32_t pack_tangent(math::Vec4 tangent) noexcept;     // w: 1 or -1
-[[nodiscard]] std::uint32_t pack_tint(math::Vec4 tint) noexcept;           // clamped to 0..1
+[[nodiscard]] GpuInstance to_instance(const Object& object, std::uint32_t material_slot) noexcept;
+[[nodiscard]] std::uint32_t pack_tint(math::Vec4 tint) noexcept; // clamped to 0..1
 
 } // namespace bytee::render::detail

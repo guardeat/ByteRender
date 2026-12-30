@@ -36,12 +36,13 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pos
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Attributes { VertexAttributes at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Instances { Instance at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Indices { uint at[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer InstanceLists { Instances at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Materials { Material at[]; };
 
 layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer View {
     mat4 view_projection;
-    Indices visible; // what this view shows: places in `instances`
-    Instances instances;
+    Indices visible;             // what this view shows: list (12 bits) and place in it (20 bits)
+    InstanceLists instance_lists; // the frame's own, then one per static group
     Materials materials;
     vec3 camera_position;
     uint material_sampler;
@@ -55,5 +56,10 @@ layout(push_constant, scalar) uniform PushConstants {
     Positions positions;
     Attributes attributes;
 } pc;
+
+Instance visible_instance(uint place) {
+    const uint ref = pc.view.visible.at[place];
+    return pc.view.instance_lists.at[ref >> 20].at[ref & 0xFFFFFu];
+}
 
 #endif

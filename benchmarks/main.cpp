@@ -53,6 +53,9 @@ core::Result<FrameTimes> time_frame(gpu::Device& device, render::Renderer& rende
     times.fill = microseconds_of([&] {
         frame.clear();
         frame.sun = render::Sun{};
+        if (field.group) {
+            frame.add(*field.group);
+        }
         for (const render::Object& object : field.objects) {
             frame.add(object);
         }
@@ -100,8 +103,9 @@ core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, i
         }
         times.push_back(*time);
     }
-    std::printf("%8u objects, %4u meshes: fill %7.1f us, draw %7.1f us, record %6.1f us\n", desc.objects, desc.meshes,
-                median(times, &FrameTimes::fill), median(times, &FrameTimes::draw), median(times, &FrameTimes::record));
+    std::printf("%8u %-7s objects, %4u meshes: fill %7.1f us, draw %7.1f us, record %6.1f us\n", desc.objects,
+                desc.is_static ? "static" : "moving", desc.meshes, median(times, &FrameTimes::fill),
+                median(times, &FrameTimes::draw), median(times, &FrameTimes::record));
     return {};
 }
 
@@ -123,10 +127,13 @@ int main(int argc, char** argv) {
         return 1;
     }
     const std::vector<benchmarks::FieldDesc> fields =
-        quick ? std::vector<benchmarks::FieldDesc>{{.objects = 1'000, .meshes = 10}}
+        quick ? std::vector<benchmarks::FieldDesc>{{.objects = 1'000, .meshes = 10},
+                                                   {.objects = 1'000, .meshes = 10, .is_static = true}}
               : std::vector<benchmarks::FieldDesc>{{.objects = 10'000, .meshes = 100},
                                                    {.objects = 100'000, .meshes = 100},
-                                                   {.objects = 100'000, .meshes = 5'000}};
+                                                   {.objects = 100'000, .meshes = 5'000},
+                                                   {.objects = 100'000, .meshes = 100, .is_static = true},
+                                                   {.objects = 1'000'000, .meshes = 100, .is_static = true}};
     for (const benchmarks::FieldDesc& desc : fields) {
         if (const core::Result<void> result = run(*device, desc, quick ? 3 : 100); !result) {
             logger.error("{}", result.error().message());

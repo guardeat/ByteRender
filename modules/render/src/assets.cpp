@@ -29,6 +29,10 @@ core::Result<void> Assets::set_material(MaterialId material, const MaterialDesc&
     return store_->set_material(material, desc);
 }
 
+core::Result<StaticGroupId> Assets::add_static_group(std::span<const Object> objects) {
+    return store_->add_static_group(objects);
+}
+
 void Assets::remove(MeshId mesh) {
     store_->remove(mesh);
 }
@@ -39,6 +43,10 @@ void Assets::remove(TextureId texture) {
 
 void Assets::remove(MaterialId material) {
     store_->remove(material);
+}
+
+void Assets::remove(StaticGroupId group) {
+    store_->remove(group);
 }
 
 std::optional<Sphere> Assets::bounds(MeshId mesh) const {

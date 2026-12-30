@@ -3,6 +3,7 @@
 #include "geometry_store.hpp"
 #include "material_table.hpp"
 #include "retire_queue.hpp"
+#include "static_group.hpp"
 
 #include <bytee/core/pool.hpp>
 #include <bytee/core/result.hpp>
@@ -13,6 +14,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 
 namespace bytee::render::detail {
 
@@ -35,7 +37,9 @@ private:
     TexturePool textures_;
     MaterialTable materials_;
     RetireQueue<GeometryRange> retired_geometry_;
+    core::Pool<StaticGroup, StaticGroupTag> static_groups_;
     RetireQueue<gpu::Texture> retired_textures_;
+    RetireQueue<gpu::Buffer> retired_buffers_;
     std::uint64_t draw_count_ = 0;
 
 public:
@@ -51,6 +55,9 @@ public:
             , lock_(store.mutex_) {}
 
         [[nodiscard]] const Mesh* mesh(MeshId id) const noexcept { return store_.meshes_.try_get(id); }
+        [[nodiscard]] const StaticGroup* static_group(StaticGroupId id) const noexcept {
+            return store_.static_groups_.try_get(id);
+        }
         [[nodiscard]] const GeometryStore& geometry() const noexcept { return store_.geometry_; }
         [[nodiscard]] const MaterialTable& materials() const noexcept { return store_.materials_; }
     };
@@ -62,9 +69,11 @@ public:
     [[nodiscard]] core::Result<TextureId> add_texture(const TextureDesc& desc);
     [[nodiscard]] core::Result<MaterialId> add_material(const MaterialDesc& desc);
     [[nodiscard]] core::Result<void> set_material(MaterialId material, const MaterialDesc& desc);
+    [[nodiscard]] core::Result<StaticGroupId> add_static_group(std::span<const Object> objects);
     void remove(MeshId mesh);
     void remove(TextureId texture);
     void remove(MaterialId material);
+    void remove(StaticGroupId group);
     [[nodiscard]] std::optional<Sphere> bounds(MeshId mesh) const;
 
     // The GPU is done with the draw `frames_in_flight` before this one: frees what only that one used.
@@ -73,6 +82,9 @@ public:
 private:
     [[nodiscard]] core::Result<GeometryRange> allocate_geometry(std::uint32_t vertices, std::uint32_t indices);
     void free_geometry(const GeometryRange& range); // of a mesh nobody has seen
+    void release_materials(std::span<const StaticItem> items);
+    // Regions and items; nothing on the GPU yet, and no materials either.
+    [[nodiscard]] core::Result<StaticGroup> prepare_static_group(std::span<const Object> objects) const;
     // The material's textures all exist (the caller holds the lock).
     [[nodiscard]] core::Result<void> check_textures(const MaterialDesc& desc) const;
 };

@@ -17,6 +17,7 @@ struct PackedVertices {
     std::vector<GpuVertexAttributes> attributes;
 };
 
+[[nodiscard]] bool is_finite(const math::Transform& transform) noexcept;
 [[nodiscard]] core::Result<void> validate(const MeshDesc& desc);
 // Of a valid mesh.
 [[nodiscard]] PackedVertices pack(const MeshDesc& desc);
