@@ -1,7 +1,9 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#include "packing.glsl"
 #include "scene.glsl"
-#include "vertex.glsl"
+
+#include "instance.glsl"
 
 layout(location = 0) out vec3 out_position;
 layout(location = 1) out vec3 out_normal;

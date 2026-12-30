@@ -33,6 +33,20 @@ core::Result<gpu::Texture> create_pixel(gpu::Device& device, const std::array<st
                                    .debug_name = name});
 }
 
+core::Result<MeshSkin> create_skin(gpu::Device& device, const MeshDesc& desc) {
+    const std::vector<GpuSkinVertex> vertices = pack_skin(desc.skin);
+    core::Result<gpu::Buffer> buffer =
+        device.create_buffer({.size = vertices.size() * sizeof(GpuSkinVertex),
+                              .usage = gpu::BufferUsage::Storage | gpu::BufferUsage::CopyDst,
+                              .debug_name = "mesh skin"});
+    if (!buffer) {
+        return std::move(buffer).error();
+    }
+    BYTEE_TRY(device.upload(*buffer, 0, std::as_bytes(std::span{vertices})));
+    const std::uint64_t address = device.info(*buffer).device_address;
+    return MeshSkin{.vertices = std::move(*buffer), .address = address, .joint_bounds = compute_joint_bounds(desc)};
+}
+
 } // namespace
 
 AssetStore::AssetStore(gpu::Device& device, DefaultTextures default_textures, const AssetLimits& limits,
@@ -49,6 +63,14 @@ core::Result<MeshId> AssetStore::add_mesh(const MeshDesc& desc) {
     BYTEE_TRY(validate(desc));
     const PackedVertices vertices = pack(desc);
     const Sphere bounds = bounding_sphere(vertices.positions);
+    std::optional<MeshSkin> skin;
+    if (!desc.skin.empty()) {
+        core::Result<MeshSkin> created = create_skin(device_, desc);
+        if (!created) {
+            return std::move(created).error();
+        }
+        skin = std::move(*created);
+    }
     core::Result<GeometryRange> range = allocate_geometry(static_cast<std::uint32_t>(desc.vertices.size()),
                                                           static_cast<std::uint32_t>(desc.indices.size()));
     if (!range) {
@@ -65,7 +87,7 @@ core::Result<MeshId> AssetStore::add_mesh(const MeshDesc& desc) {
         return std::move(uploaded).error();
     }
     const std::scoped_lock lock{mutex_};
-    const MeshId id = meshes_.insert(Mesh{.geometry = *range, .bounds = bounds});
+    const MeshId id = meshes_.insert(Mesh{.geometry = *range, .bounds = bounds, .skin = std::move(skin)});
     if (!id.is_valid()) {
         geometry_.free(*range);
         return core::make_error(core::ErrorCode::LimitExceeded, "mesh '{}': there are already {} meshes",
@@ -185,8 +207,11 @@ void AssetStore::release_materials(std::span<const StaticItem> items) {
 
 void AssetStore::remove(MeshId mesh) {
     const std::scoped_lock lock{mutex_};
-    if (const Mesh* found = meshes_.try_get(mesh)) {
+    if (Mesh* found = meshes_.try_get(mesh)) {
         retired_geometry_.push(found->geometry, draw_count_);
+        if (found->skin) {
+            retired_buffers_.push(std::move(found->skin->vertices), draw_count_);
+        }
         meshes_.remove(mesh);
     }
 }

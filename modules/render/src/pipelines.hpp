@@ -13,6 +13,8 @@ namespace bytee::render::detail {
 struct Pipelines {
     std::array<gpu::GraphicsPipeline, k_mesh_variant_count> mesh; // by MeshVariant
     gpu::GraphicsPipeline tone_map;
+    gpu::GraphicsPipeline lines;
+    gpu::ComputePipeline skin;
 };
 
 [[nodiscard]] core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target_format);

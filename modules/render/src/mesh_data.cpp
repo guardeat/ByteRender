@@ -13,6 +13,17 @@ bool is_finite(math::Vec3 v) noexcept {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
+bool has_valid_weights(const SkinVertex& vertex) noexcept {
+    float sum = 0.0f;
+    for (const float weight : vertex.weights) {
+        if (!(weight >= 0.0f)) { // also what is not a number
+            return false;
+        }
+        sum += weight;
+    }
+    return sum > 0.0f && std::isfinite(sum);
+}
+
 } // namespace
 
 bool is_finite(const math::Transform& transform) noexcept {
@@ -34,6 +45,17 @@ core::Result<void> validate(const MeshDesc& desc) {
     if (!desc.tangents.empty() && desc.tangents.size() != desc.vertices.size()) {
         return core::make_error(core::ErrorCode::InvalidArgument, "mesh '{}': {} tangents for {} vertices",
                                 desc.debug_name, desc.tangents.size(), desc.vertices.size());
+    }
+    if (!desc.skin.empty() && desc.skin.size() != desc.vertices.size()) {
+        return core::make_error(core::ErrorCode::InvalidArgument, "mesh '{}': {} skin vertices for {} vertices",
+                                desc.debug_name, desc.skin.size(), desc.vertices.size());
+    }
+    for (std::size_t i = 0; i < desc.skin.size(); ++i) {
+        if (!has_valid_weights(desc.skin[i])) {
+            return core::make_error(core::ErrorCode::InvalidArgument,
+                                    "mesh '{}': the joint weights of vertex {} are negative or all 0", desc.debug_name,
+                                    i);
+        }
     }
     for (std::size_t i = 0; i < desc.indices.size(); ++i) {
         if (desc.indices[i] >= desc.vertices.size()) {

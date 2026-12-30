@@ -11,13 +11,18 @@ namespace bytee::render {
 
 namespace {
 
-Visibility explain_object(const Object& object, const detail::AssetStore::Reader& assets,
-                          const detail::CullVolume& volume) {
+// `joints`: none for an object that is not posed.
+Visibility explain_object(const Object& object, std::optional<std::span<const math::Mat4>> joints,
+                          const detail::AssetStore::Reader& assets, const detail::CullVolume& volume) {
     const detail::Mesh* mesh = assets.mesh(object.mesh);
     if (mesh == nullptr) {
         return Visibility::UnknownMesh;
     }
-    const Sphere bounds = transform_sphere(object.transform, mesh->bounds);
+    if (joints && (!mesh->skin || joints->size() < mesh->skin->joint_bounds.size())) {
+        return Visibility::WrongJointCount;
+    }
+    const Sphere bounds = transform_sphere(
+        object.transform, joints ? detail::posed_bounds(mesh->skin->joint_bounds, *joints) : mesh->bounds);
     if (!detail::is_finite(bounds)) {
         return Visibility::InvalidTransform;
     }
@@ -39,21 +44,26 @@ Visibility explain(const Assets& assets, const Frame& frame, const Camera& camer
     const detail::CullVolume volume = detail::camera_volume(camera, aspect, picture.height);
     const detail::AssetStore::Reader reader{*assets.store_};
     std::optional<Visibility> answer;
-    const auto look_through = [&](std::span<const Object> objects) {
-        for (const Object& object : objects) {
-            if (object.tag != tag || answer == Visibility::Visible) {
-                continue;
-            }
-            const Visibility visibility = explain_object(object, reader, volume);
-            if (!answer || visibility == Visibility::Visible) {
-                answer = visibility;
-            }
+    const auto look_at = [&](const Object& object, std::optional<std::span<const math::Mat4>> joints) {
+        if (object.tag != tag || answer == Visibility::Visible) {
+            return;
+        }
+        const Visibility visibility = explain_object(object, joints, reader, volume);
+        if (!answer || visibility == Visibility::Visible) {
+            answer = visibility;
         }
     };
-    look_through(frame.objects());
+    for (const Object& object : frame.objects()) {
+        look_at(object, {});
+    }
+    for (const SkinnedObject& skinned : frame.skinned_objects()) {
+        look_at(skinned.object, frame.joints(skinned));
+    }
     for (const StaticGroupId id : frame.static_groups()) {
         if (const detail::StaticGroup* group = reader.static_group(id)) {
-            look_through(group->objects);
+            for (const Object& object : group->objects) {
+                look_at(object, {});
+            }
         }
     }
     return answer.value_or(Visibility::NotInFrame);
@@ -65,6 +75,7 @@ std::string_view to_string(Visibility visibility) noexcept {
     case Visibility::NotInFrame: return "not in the frame";
     case Visibility::UnknownMesh: return "it has no mesh, or a removed one";
     case Visibility::InvalidTransform: return "its transform is not finite";
+    case Visibility::WrongJointCount: return "it is posed, but its mesh has no skin or one of more joints";
     case Visibility::BehindCamera: return "behind the camera";
     case Visibility::OutsideView: return "outside the view";
     case Visibility::SmallerThanPixel: return "smaller than a pixel";

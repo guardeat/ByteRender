@@ -2,15 +2,7 @@
 #ifndef BYTEE_RENDER_SCENE_GLSL
 #define BYTEE_RENDER_SCENE_GLSL
 
-#extension GL_EXT_buffer_reference : require
-#extension GL_EXT_scalar_block_layout : require
-#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
-
-struct VertexAttributes {
-    uint normal;  // octahedral, 2 x 16 bits
-    uint tangent; // the same; the lowest bit of the upper half is set if the bitangent is turned around
-    vec2 uv;
-};
+#include "vertex_types.glsl"
 
 struct Instance {
     vec3 translation;
@@ -32,8 +24,6 @@ struct Material {
     uint emissive_texture;
 };
 
-layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Positions { vec3 at[]; };
-layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Attributes { VertexAttributes at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Instances { Instance at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Indices { uint at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer InstanceLists { Instances at[]; };

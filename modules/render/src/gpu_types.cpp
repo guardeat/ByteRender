@@ -48,6 +48,11 @@ std::uint32_t pack_tint(math::Vec4 tint) noexcept {
            (to_unorm8(std::sqrt(math::saturate(tint.z))) << 16) | (to_unorm8(std::sqrt(math::saturate(tint.w))) << 24);
 }
 
+GpuJoint to_gpu(const math::Mat4& joint) noexcept {
+    const auto& [x, y, z, w] = joint.columns;
+    return {.rows = {math::Vec4{x.x, y.x, z.x, w.x}, math::Vec4{x.y, y.y, z.y, w.y}, math::Vec4{x.z, y.z, z.z, w.z}}};
+}
+
 GpuInstance to_instance(const Object& object, std::uint32_t material_slot) noexcept {
     return {.transform = object.transform, .material = material_slot, .tint = pack_tint(object.tint)};
 }

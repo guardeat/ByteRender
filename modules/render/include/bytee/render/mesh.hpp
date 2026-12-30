@@ -2,6 +2,7 @@
 
 #include <bytee/math/vec.hpp>
 
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -15,6 +16,12 @@ struct Vertex {
     math::Vec2 uv;                       // (0, 0) is a texture's top left
 };
 
+// Which joints of a skeleton move a vertex, and how much each. Weights are not negative; their sum is made 1.
+struct SkinVertex {
+    std::array<std::uint16_t, 4> joints{};
+    std::array<float, 4> weights{};
+};
+
 // What Assets::add_mesh() reads; nothing is kept. Triangles are counter-clockwise seen from outside.
 struct MeshDesc {
     std::span<const Vertex> vertices;
@@ -22,6 +29,7 @@ struct MeshDesc {
     // One per vertex, or none: they are then computed from the UVs. xyz: where U grows; w: 1, or -1 where the texture
     // is mirrored. Only normal maps need them.
     std::span<const math::Vec4> tangents;
+    std::span<const SkinVertex> skin; // one per vertex, or none: the mesh cannot be posed
     std::string_view debug_name;
 };
 
@@ -30,9 +38,10 @@ struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<std::uint32_t> indices;
     std::vector<math::Vec4> tangents; // may be empty
+    std::vector<SkinVertex> skin;     // may be empty
 
     operator MeshDesc() const noexcept {
-        return {.vertices = vertices, .indices = indices, .tangents = tangents};
+        return {.vertices = vertices, .indices = indices, .tangents = tangents, .skin = skin};
     } // NOLINT: on purpose
 };
 

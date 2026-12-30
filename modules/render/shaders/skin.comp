@@ -1,0 +1,70 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "packing.glsl"
+#include "vertex_types.glsl"
+
+// Linear blend skinning of one mesh: every vertex moves with up to four joints.
+
+layout(local_size_x = 64) in;
+
+struct SkinVertex {
+    uvec2 joints;  // 4 x 16 bits
+    uvec2 weights; // 4 x 16 bits, of 65535
+};
+
+struct Joint {
+    vec4 rows[3];
+};
+
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Skin { SkinVertex at[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Joints { Joint at[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutputPositions { vec3 at[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutputAttributes { VertexAttributes at[]; };
+
+layout(push_constant, scalar) uniform PushConstants {
+    Positions positions;
+    Attributes attributes;
+    Skin skin;
+    Joints joints;
+    OutputPositions output_positions;
+    OutputAttributes output_attributes;
+    uint vertex_count;
+    uint first_joint;
+    uint first_output;
+} pc;
+
+uint part_16(uvec2 packed, int index) {
+    return (packed[index / 2] >> (16 * (index % 2))) & 0xFFFFu;
+}
+
+Joint blended_joint(SkinVertex vertex) {
+    Joint blended = Joint(vec4[](vec4(0.0), vec4(0.0), vec4(0.0)));
+    for (int i = 0; i < 4; ++i) {
+        const float weight = float(part_16(vertex.weights, i)) / 65535.0;
+        const Joint joint = pc.joints.at[pc.first_joint + part_16(vertex.joints, i)];
+        for (int row = 0; row < 3; ++row) {
+            blended.rows[row] += joint.rows[row] * weight;
+        }
+    }
+    return blended;
+}
+
+vec3 transform(Joint joint, vec4 value) {
+    return vec3(dot(joint.rows[0], value), dot(joint.rows[1], value), dot(joint.rows[2], value));
+}
+
+void main() {
+    const uint vertex = gl_GlobalInvocationID.x;
+    if (vertex >= pc.vertex_count) {
+        return;
+    }
+    const Joint joint = blended_joint(pc.skin.at[vertex]);
+    VertexAttributes attributes = pc.attributes.at[vertex];
+    // Right for joints that turn and scale evenly; a stretched limb is shaded as if it were not.
+    attributes.normal = pack_direction(normalize(transform(joint, vec4(unpack_direction(attributes.normal), 0.0))));
+    const vec3 tangent = normalize(transform(joint, vec4(unpack_direction(attributes.tangent), 0.0)));
+    attributes.tangent = pack_tangent(tangent, unpack_bitangent_sign(attributes.tangent));
+
+    pc.output_positions.at[pc.first_output + vertex] = transform(joint, vec4(pc.positions.at[vertex], 1.0));
+    pc.output_attributes.at[pc.first_output + vertex] = attributes;
+}

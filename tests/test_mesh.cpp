@@ -139,6 +139,12 @@ TEST_CASE("Meshes that make no sense are refused") {
     SUBCASE("too few tangents") {
         mesh.tangents.resize(1);
     }
+    SUBCASE("too few skin vertices") {
+        mesh.skin.resize(1);
+    }
+    SUBCASE("skin without weights") {
+        mesh.skin.resize(4);
+    }
     SUBCASE("no normal") {
         mesh.vertices[1].normal = {};
     }

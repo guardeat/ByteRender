@@ -1,9 +1,12 @@
 #include "pipelines.hpp"
 
 #include "fullscreen.vert.hpp"
+#include "lines.frag.hpp"
+#include "lines.vert.hpp"
 #include "mesh.frag.hpp"
 #include "mesh.vert.hpp"
 #include "scene_pass.hpp"
+#include "skin.comp.hpp"
 #include "tone_map.frag.hpp"
 
 #include <span>
@@ -44,6 +47,23 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target
         return std::move(tone_map).error();
     }
     pipelines.tone_map = std::move(*tone_map);
+    core::Result<gpu::GraphicsPipeline> lines =
+        device.create_graphics_pipeline({.vertex = {.spirv = shaders::lines_vert},
+                                         .fragment = {.spirv = shaders::lines_frag},
+                                         .color_formats = std::span{&target_format, 1},
+                                         .topology = gpu::PrimitiveTopology::LineList,
+                                         .blend = gpu::BlendMode::AlphaBlend,
+                                         .debug_name = "lines"});
+    if (!lines) {
+        return std::move(lines).error();
+    }
+    pipelines.lines = std::move(*lines);
+    core::Result<gpu::ComputePipeline> skin =
+        device.create_compute_pipeline({.shader = {.spirv = shaders::skin_comp}, .debug_name = "skin"});
+    if (!skin) {
+        return std::move(skin).error();
+    }
+    pipelines.skin = std::move(*skin);
     return pipelines;
 }
 

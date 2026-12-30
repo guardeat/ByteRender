@@ -3,6 +3,7 @@
 #include "allocation/allocation_counter.hpp"
 #include "image/render_fixture.hpp"
 
+#include <array>
 #include <new>
 
 namespace gpu = bytee::gpu;
@@ -22,6 +23,11 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
                                                                    .format = k_format,
                                                                    .usage = gpu::TextureUsage::ColorAttachment}));
     gpu::graph::RenderGraph graph{device};
+    render::MeshData posable = render::make_box({0.5f, 0.5f, 0.5f});
+    posable.skin.assign(posable.vertices.size(), {.weights = {1.0f, 0.0f, 0.0f, 0.0f}});
+    const render::MeshId skinned = must(assets.add_mesh(posable));
+    const render::StaticGroupId group = must(assets.add_static_group(std::array{render::Object{.mesh = box}}));
+    const std::array<bytee::math::Mat4, 1> pose{};
     std::size_t in_frame = 0;
     std::size_t in_draw = 0;
     for (int round = 0; round < 8; ++round) {
@@ -29,6 +35,9 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
         const std::size_t filling = allocations_of([&] {
             frame.clear();
             frame.sun = render::Sun{};
+            frame.add(group);
+            frame.add({.mesh = skinned, .transform = {.translation = {0.0f, 0.0f, -5.0f}}}, pose);
+            frame.add_line({}, {0.0f, 0.0f, -5.0f}, {1.0f, 1.0f, 1.0f, 1.0f});
             for (int i = 0; i < 500; ++i) {
                 const float x = static_cast<float>(i % 20) - 10.0f;
                 const float y = static_cast<float>(i / 20) - 12.0f;

@@ -29,14 +29,15 @@ struct TestObject {
 
 // A mesh is known by its first index here.
 detail::MeshGeometry geometry_of(std::uint32_t mesh) {
-    return {.page = mesh % 3, .first_index = mesh, .index_count = 3};
+    return {.page = mesh % 3, .vertices = detail::VertexSource{}, .first_index = mesh, .index_count = 3};
 }
 
 detail::SceneItems make_scene(const std::vector<TestObject>& objects) {
     detail::SceneItems scene;
     scene.begin_frame(objects.size());
     for (std::uint32_t i = 0; i < objects.size(); ++i) {
-        scene.add(i, {.center = {objects[i].x, 0.0f, 0.0f}, .radius = 0.1f}, objects[i].mesh, objects[i].variant, {},
+        const render::Sphere bounds{.center = {objects[i].x, 0.0f, 0.0f}, .radius = 0.1f};
+        scene.add({.bounds = bounds, .object = i}, objects[i].mesh, objects[i].variant,
                   [&] { return geometry_of(objects[i].mesh); });
     }
     scene.finish();

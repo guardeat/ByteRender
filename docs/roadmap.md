@@ -15,7 +15,7 @@ commit. Features are validated by headless image tests first.
 - [x] **Step 6 — Why is it not visible.** `explain()` and `report()`.
 
 ## Phase 2 — Looking good
-- [ ] **Step 7 — Skinning and lines.** Compute skinning, debug lines. Then ByteAnimation's samples drop their `ScenePass`
+- [x] **Step 7 — Skinning and lines.** Compute skinning, debug lines. Then ByteAnimation's samples drop their `ScenePass`
   (own commit there).
 - [ ] **Step 8 — Anti-aliasing.** MSAA in ByteGPU (own commit there), then here.
 - [ ] **Step 9 — Sun shadows.** Four stable cascades.

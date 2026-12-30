@@ -17,7 +17,8 @@ enum class ProblemKind : std::uint8_t {
     UnknownMesh,        // no mesh, or a removed one: the object is not drawn
     UnknownMaterial,    // a removed material: the object is plain grey
     UnknownStaticGroup, // a removed group: nothing of it is drawn
-    InvalidTransform,   // not a number, or infinite: the object is not drawn
+    InvalidTransform,   // not a number, or infinite, also of a joint: the object is not drawn
+    WrongJointCount,    // posed, but its mesh has no skin or one of more joints: the object is not drawn
 };
 
 struct Problem {

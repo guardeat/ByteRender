@@ -8,6 +8,7 @@ std::string_view to_string(ProblemKind kind) noexcept {
     case ProblemKind::UnknownMaterial: return "objects with a removed material";
     case ProblemKind::UnknownStaticGroup: return "removed static groups";
     case ProblemKind::InvalidTransform: return "objects whose transform is not finite";
+    case ProblemKind::WrongJointCount: return "posed objects whose mesh has no skin, or one of more joints";
     }
     return "unknown";
 }

@@ -66,7 +66,9 @@ while (running) {
   shows them all. They are divided into regions, so what is out of view is skipped a region at a time; the rest is
   culled and drawn like any other object. No geometry is copied or merged, unlike classic static batching. A group that
   outlives one of its meshes or materials behaves as any other object: without the mesh nothing, without the material grey.
-- Skinned objects bring their joint matrices (ByteAnimation's output) as a span; the frame copies them.
+- Skinned objects bring their joint matrices (ByteAnimation's output) as a span; the frame copies them. They are culled by
+  the pose, not by the mesh: how far each joint's vertices reach is known from `add_mesh`.
+- Lines are for debugging: over everything, one pixel wide, in exactly their color.
 
 ## 5. How a frame is drawn
 ```
@@ -81,7 +83,7 @@ lights of its cell.
 **MSAA, no temporal anti-aliasing.** Sharp pictures without ghosting, and the renderer never needs last frame's data.
 Shiny surfaces, which MSAA does not help, are widened by how fast their normal changes. Costs one addition to ByteGPU (§10).
 
-**Skinning runs once per frame, in compute**, into a buffer all passes read. Four shadow cascades and the color pass would
+**Skinning runs once per frame, in compute**, into a buffer all passes read, and only for characters some view shows. Four shadow cascades and the color pass would
 otherwise skin five times, and every pipeline would exist twice.
 
 **All pipelines are made by `create_renderer()`.** A material is numbers in a buffer, not a shader: there are no variants to
@@ -124,7 +126,7 @@ together; a million static objects: 0.75 ms. Recording the draw commands: 3 micr
 The most common question in graphics gets an answer:
 ```cpp
 render::explain(assets, frame, camera, picture_size, tag);   // Visible / NotInFrame / UnknownMesh / InvalidTransform /
-                                                             // BehindCamera / OutsideView / SmallerThanPixel
+                                                             // WrongJointCount / BehindCamera / OutsideView / SmallerThanPixel
 renderer->report();                  // per view: objects, draw calls, triangles; what was wrong, and with which tag first
 ```
 `explain()` is a pure function of plain data: it costs nothing until it is called, and uses the very functions the renderer

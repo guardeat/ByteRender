@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 namespace bytee::render::detail {
@@ -28,6 +29,8 @@ public:
     std::array<gpu::GraphicsPipelineHandle, k_mesh_variant_count> pipelines;
     std::uint64_t view = 0; // device address
     std::span<const MeshDraw> draws;
+    std::optional<gpu::graph::BufferRef> skinned_buffer; // none: nothing is skinned
+    VertexSource skinned_vertices;
 
     void setup(gpu::graph::PassBuilder& builder);
     void execute(gpu::graph::PassContext& context);

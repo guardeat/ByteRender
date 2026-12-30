@@ -18,7 +18,8 @@ void SceneItems::finish() {
         draw_order_.push_back(batch);
     }
     std::ranges::sort(draw_order_, {}, [this](std::uint32_t batch) {
-        return std::tuple{batches_[batch].variant, batches_[batch].geometry.page, batch};
+        const MeshGeometry& geometry = batches_[batch].geometry;
+        return std::tuple{batches_[batch].variant, !geometry.vertices.has_value(), geometry.page, batch};
     });
 }
 

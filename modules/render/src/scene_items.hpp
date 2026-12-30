@@ -16,8 +16,8 @@ namespace bytee::render::detail {
 
 // An object once its ids are looked up: all that culling and sorting need, for any number of views.
 struct SceneItem {
-    Sphere bounds; // in the world
-    std::uint32_t batch = 0;
+    Sphere bounds;            // in the world
+    std::uint32_t batch = 0;  // set by SceneItems
     std::uint32_t object = 0; // in the frame, or in its static group
     // Where the GPU finds it (instance_ref()). Static objects are there already, others are sent once a view shows
     // them.
@@ -50,14 +50,18 @@ public:
     // `mesh_slot`: a small number that only this mesh has. `geometry()` is asked once per batch, not per object.
     template <class Function_>
         requires std::is_invocable_r_v<MeshGeometry, Function_&>
-    void add(std::uint32_t object, const Sphere& bounds, std::uint32_t mesh_slot, MeshVariant variant,
-             std::optional<std::uint32_t> instance, Function_ geometry) {
+    void add(SceneItem item, std::uint32_t mesh_slot, MeshVariant variant, Function_ geometry) {
         BatchEntry& entry = batch_entry(mesh_slot, variant);
         if (entry.frame != frame_) {
-            entry = {.frame = frame_, .batch = static_cast<std::uint32_t>(batches_.size())};
-            batches_.push_back({.geometry = geometry(), .variant = variant});
+            entry = {.frame = frame_, .batch = add_batch({.geometry = geometry(), .variant = variant})};
         }
-        items_.push_back({.bounds = bounds, .batch = entry.batch, .object = object, .instance = instance});
+        item.batch = entry.batch;
+        items_.push_back(item);
+    }
+    // An object with vertices of its own: nothing else is drawn with it.
+    void add_alone(SceneItem item, MeshVariant variant, const MeshGeometry& geometry) {
+        item.batch = add_batch({.geometry = geometry, .variant = variant});
+        items_.push_back(item);
     }
     void finish(); // sorts the batches: few changes of pipeline, then of buffers
 
@@ -67,6 +71,10 @@ public:
     [[nodiscard]] std::span<const std::uint32_t> draw_order() const noexcept { return draw_order_; } // batches
 
 private:
+    std::uint32_t add_batch(const Batch& batch) {
+        batches_.push_back(batch);
+        return static_cast<std::uint32_t>(batches_.size() - 1);
+    }
     [[nodiscard]] BatchEntry& batch_entry(std::uint32_t mesh_slot, MeshVariant variant) {
         const std::size_t key = std::size_t{mesh_slot} * k_mesh_variant_count + static_cast<std::size_t>(variant);
         if (batch_of_mesh_.size() <= key) {

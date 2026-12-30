@@ -4,6 +4,7 @@
 #include <bytee/math/transform.hpp>
 
 #include <cstdint>
+#include <optional>
 
 namespace bytee::render::detail {
 
@@ -16,12 +17,17 @@ inline constexpr std::uint32_t k_mesh_variant_count = 2;
     return mirrored ? MeshVariant::Mirrored : MeshVariant::Regular;
 }
 
+// Buffers of vertices, by device address.
+struct VertexSource {
+    std::uint64_t positions = 0;
+    std::uint64_t attributes = 0;
+};
+
 // Where the GPU finds a mesh.
 struct MeshGeometry {
     std::uint32_t page = 0; // meshes of one page share their buffers
     gpu::BufferHandle indices;
-    std::uint64_t positions = 0; // device addresses of the page
-    std::uint64_t attributes = 0;
+    std::optional<VertexSource> vertices; // none: the frame's skinned vertices
     std::uint32_t first_index = 0;
     std::uint32_t index_count = 0;
     std::uint32_t first_vertex = 0;

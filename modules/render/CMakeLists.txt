@@ -11,6 +11,7 @@ add_library(bytee_render STATIC
     src/frame.cpp
     src/geometry_store.cpp
     src/gpu_types.cpp
+    src/line_pass.cpp
     src/material_table.cpp
     src/mesh_data.cpp
     src/pipelines.cpp
@@ -20,17 +21,22 @@ add_library(bytee_render STATIC
     src/report.cpp
     src/scene_items.cpp
     src/scene_pass.cpp
+    src/skin_pass.cpp
+    src/skinned_vertices.cpp
+    src/skinning.cpp
     src/static_group.cpp
     src/shapes.cpp
     src/texture_upload.cpp
     src/tone_map_pass.cpp
     src/upload_buffer.cpp
+    src/visible_scene.cpp
 )
 add_library(bytee::render ALIAS bytee_render)
 target_include_directories(bytee_render PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_compile_features(bytee_render PUBLIC cxx_std_23)
 target_link_libraries(bytee_render PUBLIC bytee::gpu_graph bytee::math)
 bytee_add_shaders(bytee_render NAMESPACE bytee::render::shaders
-    SOURCES shaders/fullscreen.vert shaders/mesh.vert shaders/mesh.frag shaders/tone_map.frag
+    SOURCES shaders/fullscreen.vert shaders/lines.vert shaders/lines.frag shaders/mesh.vert shaders/mesh.frag
+        shaders/skin.comp shaders/tone_map.frag
 )
 bytee_render_configure_target(bytee_render)

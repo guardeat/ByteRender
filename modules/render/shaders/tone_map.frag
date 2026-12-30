@@ -2,6 +2,7 @@
 #extension GL_EXT_samplerless_texture_functions : require
 #extension GL_GOOGLE_include_directive : require
 #include "bytee/bindless.glsl"
+#include "srgb.glsl"
 
 layout(push_constant) uniform PushConstants {
     uint source;
@@ -24,10 +25,6 @@ vec3 tone_map(vec3 color) {
     const float new_peak = 1.0 - room * room / (peak - k_start + room);
     const float white = 1.0 - 1.0 / (k_desaturation * (peak - new_peak) + 1.0);
     return mix(color * (new_peak / peak), vec3(new_peak), white);
-}
-
-vec3 to_srgb(vec3 color) {
-    return mix(1.055 * pow(color, vec3(1.0 / 2.4)) - 0.055, color * 12.92, lessThanEqual(color, vec3(0.0031308)));
 }
 
 void main() {

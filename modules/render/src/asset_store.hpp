@@ -3,6 +3,7 @@
 #include "geometry_store.hpp"
 #include "material_table.hpp"
 #include "retire_queue.hpp"
+#include "skinning.hpp"
 #include "static_group.hpp"
 
 #include <bytee/core/pool.hpp>
@@ -18,9 +19,16 @@
 
 namespace bytee::render::detail {
 
+struct MeshSkin {
+    gpu::Buffer vertices;
+    std::uint64_t address = 0;
+    JointBounds joint_bounds;
+};
+
 struct Mesh {
     GeometryRange geometry;
-    Sphere bounds;
+    Sphere bounds;                // as it was added
+    std::optional<MeshSkin> skin; // none: it cannot be posed
 };
 
 // What is behind Assets. The mutex guards the tables; data is prepared and uploaded without it, so loading never keeps

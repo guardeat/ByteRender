@@ -7,6 +7,7 @@
 #include <bytee/math/vec.hpp>
 #include <bytee/render/object.hpp>
 
+#include <array>
 #include <cstdint>
 
 namespace bytee::render::detail {
@@ -25,6 +26,17 @@ struct GpuInstance {
     std::uint32_t tint = 0; // square roots, 4 x 8 bits
 };
 static_assert(sizeof(GpuInstance) == 48);
+
+struct GpuSkinVertex {
+    std::array<std::uint16_t, 4> joints{};
+    std::array<std::uint16_t, 4> weights{}; // of 65535
+};
+static_assert(sizeof(GpuSkinVertex) == 16);
+
+struct GpuJoint { // a matrix without its last row
+    std::array<math::Vec4, 3> rows;
+};
+static_assert(sizeof(GpuJoint) == 48);
 
 struct GpuMaterial {
     math::Vec3 base_color;
@@ -72,6 +84,7 @@ struct GpuDraw { // push constants
 
 [[nodiscard]] std::uint32_t pack_direction(math::Vec3 direction) noexcept; // unit length
 [[nodiscard]] std::uint32_t pack_tangent(math::Vec4 tangent) noexcept;     // w: 1 or -1
+[[nodiscard]] GpuJoint to_gpu(const math::Mat4& joint) noexcept;
 [[nodiscard]] GpuInstance to_instance(const Object& object, std::uint32_t material_slot) noexcept;
 [[nodiscard]] std::uint32_t pack_tint(math::Vec4 tint) noexcept; // clamped to 0..1
 
