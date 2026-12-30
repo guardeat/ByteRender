@@ -19,6 +19,9 @@ struct Vertex {
 struct MeshDesc {
     std::span<const Vertex> vertices;
     std::span<const std::uint32_t> indices; // three per triangle
+    // One per vertex, or none: they are then computed from the UVs. xyz: where U grows; w: 1, or -1 where the texture
+    // is mirrored. Only normal maps need them.
+    std::span<const math::Vec4> tangents;
     std::string_view debug_name;
 };
 
@@ -26,8 +29,11 @@ struct MeshDesc {
 struct MeshData {
     std::vector<Vertex> vertices;
     std::vector<std::uint32_t> indices;
+    std::vector<math::Vec4> tangents; // may be empty
 
-    operator MeshDesc() const noexcept { return {.vertices = vertices, .indices = indices}; } // NOLINT: on purpose
+    operator MeshDesc() const noexcept {
+        return {.vertices = vertices, .indices = indices, .tangents = tangents};
+    } // NOLINT: on purpose
 };
 
 // Shapes around the origin. Each covers the whole texture once (a box: once per face).

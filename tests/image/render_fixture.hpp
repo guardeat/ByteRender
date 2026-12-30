@@ -12,6 +12,7 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <cstdlib>
 #include <initializer_list>
 #include <span>
 #include <vector>
@@ -80,6 +81,11 @@ private:
         return must(create_renderer(device, {.target_format = k_format}));
     }
 };
+
+// Colors that went through half floats and the tone mapping.
+[[nodiscard]] inline bool is_near(Rgba8 a, Rgba8 b, int tolerance = 2) {
+    return std::abs(a.r - b.r) <= tolerance && std::abs(a.g - b.g) <= tolerance && std::abs(a.b - b.b) <= tolerance;
+}
 
 [[nodiscard]] inline Rgba8 center(const Rgba8Image& image) {
     return image.at(image.width / 2, image.height / 2);

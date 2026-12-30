@@ -13,6 +13,7 @@ struct Camera {
     math::Quat rotation;
     float vertical_fov = math::radians(60.0f);
     float z_near = 0.1f;
+    float exposure = 1.0f; // multiplies all light
 };
 
 // `target` is not at `position` nor straight above or below it (asserted).

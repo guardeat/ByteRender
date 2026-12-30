@@ -53,7 +53,9 @@ while (running) {
 
 - `create_renderer()` makes the renderer, which owns its `Assets`. No global state.
 - **Ids carry a generation.** A removed mesh leaves stale ids that draw nothing and are reported (§8), never another mesh.
-  ByteGPU keeps GPU memory alive until the GPU is done with it, so `remove()` is safe at any time.
+  What was removed keeps its GPU memory until no draw can use it, so `remove()` is safe at any time. A material that loses
+  a texture does without it; an object that loses its material is plain grey.
+- A material can be changed (`set_material`) wherever it is used; meshes and textures are replaced by new ones.
 - **The frame is a value.** It holds ids and numbers, never pointers into the game's world: the game may change its world
   while the frame is drawn, on another thread. It can also be copied, compared, saved and drawn again (§9).
 - An object is `{mesh, material (none: plain grey), transform, tint, tag}`. The tag is 64 bits of the caller's (an
@@ -107,7 +109,10 @@ under 1 ms on one CPU thread (Apple M5 Pro).
   the sun and sky, ambient light and shadows follow. A cube texture can take its place.
 - Light intensity 1 means: a white surface facing the light appears white. No lumen or lux to look up.
 - Sun shadows in 4 cascades (from ByteGPU's `06_shadows` sample). Spot light shadows later.
-- HDR inside, tone mapped at the end; exposure is one number.
+- Where there is no sky, the background color takes its place: it is seen, and it is the ambient light.
+- HDR inside, tone mapped at the end: colors up to 0.8 come out unchanged, brighter ones approach white. Exposure is one
+  number of the camera.
+- Tangents (for normal maps) are computed when a mesh does not bring any.
 
 ## 8. Why is it not visible?
 The most common question in graphics gets an answer:

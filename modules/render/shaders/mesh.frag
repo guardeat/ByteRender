@@ -1,9 +1,42 @@
 #version 460
+#extension GL_GOOGLE_include_directive : require
+#include "bytee/bindless.glsl"
+#include "lighting.glsl"
+#include "scene.glsl"
 
-layout(location = 0) in vec3 in_normal;
-layout(location = 1) flat in vec4 in_tint;
-layout(location = 0) out vec4 out_color;
+layout(location = 0) in vec3 in_position;
+layout(location = 1) in vec3 in_normal;
+layout(location = 2) in vec4 in_tangent;
+layout(location = 3) in vec2 in_uv;
+layout(location = 4) flat in vec4 in_tint;
+layout(location = 5) flat in uint in_material;
+layout(location = 0) out vec4 out_light;
+
+vec4 sample_material(uint texture_index) {
+    return bytee_sample_2d(texture_index, pc.view.material_sampler, in_uv);
+}
+
+vec3 mapped_normal(Material material) {
+    const vec3 normal = normalize(in_normal);
+    vec3 mapped = sample_material(material.normal_texture).xyz * 2.0 - 1.0;
+    mapped.xy *= material.normal_strength;
+    const vec3 tangent = normalize(in_tangent.xyz - normal * dot(normal, in_tangent.xyz));
+    const vec3 bitangent = cross(normal, tangent) * in_tangent.w;
+    return normalize(tangent * mapped.x + bitangent * mapped.y + normal * mapped.z);
+}
 
 void main() {
-    out_color = vec4(in_tint.rgb, 1.0);
+    const Material material = pc.view.materials.at[in_material];
+    const vec3 base_color =
+        material.base_color * sample_material(material.base_color_texture).rgb * in_tint.rgb;
+    const vec4 metallic_roughness = sample_material(material.metallic_roughness_texture);
+    const Surface surface =
+        make_surface(in_position, mapped_normal(material), normalize(pc.view.camera_position - in_position), base_color,
+                     material.metallic * metallic_roughness.b, material.roughness * metallic_roughness.g);
+
+    vec3 light = reflect_light(surface, pc.view.to_sun) * pc.view.sun_light;
+    const vec3 mirrored = mirrored_part(surface);
+    light += pc.view.environment * (surface.diffuse * (1.0 - mirrored) + mirrored);
+    light += material.emissive * sample_material(material.emissive_texture).rgb;
+    out_light = vec4(light, 1.0);
 }

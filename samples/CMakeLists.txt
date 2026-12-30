@@ -16,3 +16,4 @@ function(bytee_render_add_sample name)
 endfunction()
 
 bytee_render_add_sample(01_shapes)
+bytee_render_add_sample(02_materials)

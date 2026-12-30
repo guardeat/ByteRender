@@ -67,7 +67,35 @@ TEST_CASE("Shapes face outwards and have the size asked for") {
 TEST_CASE("Packed normals come back almost unchanged") {
     const render::MeshData sphere = render::make_sphere(1.0f, 24, 48); // directions all around, axes included
     for (const render::Vertex& vertex : sphere.vertices) {
-        CHECK(math::distance(unpack_normal(detail::pack_normal(vertex.normal)), vertex.normal) < 1e-4f);
+        CHECK(math::distance(unpack_normal(detail::pack_direction(vertex.normal)), vertex.normal) < 1e-4f);
+    }
+}
+
+TEST_CASE("Tangents follow the texture, also a mirrored one") {
+    render::MeshData plane = render::make_plane({1.0f, 1.0f}); // U grows to the right (+X), V towards the viewer (+Z)
+    for (const math::Vec4 tangent : detail::compute_tangents(plane)) {
+        CHECK(math::approx_equal(tangent, {1.0f, 0.0f, 0.0f, 1.0f}));
+    }
+    for (render::Vertex& vertex : plane.vertices) {
+        vertex.uv.x = 1.0f - vertex.uv.x;
+    }
+    for (const math::Vec4 tangent : detail::compute_tangents(plane)) {
+        CHECK(math::approx_equal(tangent, {-1.0f, 0.0f, 0.0f, -1.0f}));
+    }
+    for (render::Vertex& vertex : plane.vertices) {
+        vertex.uv = {};
+    }
+    for (const math::Vec4 tangent : detail::compute_tangents(plane)) { // nothing to follow: somewhere along the plane
+        CHECK(math::length(math::Vec3{tangent.x, 0.0f, tangent.z}) == doctest::Approx(1.0f));
+    }
+}
+
+TEST_CASE("Packed tangents keep their direction and sign") {
+    const math::Vec3 direction = math::normalize(math::Vec3{1.0f, -2.0f, 0.5f});
+    for (const float sign : {1.0f, -1.0f}) {
+        const std::uint32_t packed = detail::pack_tangent(math::extend(direction, sign));
+        CHECK(math::distance(unpack_normal(packed), direction) < 2e-4f);
+        CHECK(((packed & 0x10000u) != 0) == (sign < 0.0f));
     }
 }
 
@@ -104,6 +132,12 @@ TEST_CASE("Meshes that make no sense are refused") {
     }
     SUBCASE("a position that is not a number") {
         mesh.vertices[1].position.y = std::numeric_limits<float>::quiet_NaN();
+    }
+    SUBCASE("a UV that is not a number") {
+        mesh.vertices[1].uv.x = std::numeric_limits<float>::infinity();
+    }
+    SUBCASE("too few tangents") {
+        mesh.tangents.resize(1);
     }
     SUBCASE("no normal") {
         mesh.vertices[1].normal = {};

@@ -8,6 +8,7 @@ add_library(bytee_render STATIC
     src/frame.cpp
     src/geometry_store.cpp
     src/gpu_types.cpp
+    src/material_table.cpp
     src/mesh_data.cpp
     src/pipelines.cpp
     src/range_allocator.cpp
@@ -15,6 +16,8 @@ add_library(bytee_render STATIC
     src/renderer_state.cpp
     src/scene_pass.cpp
     src/shapes.cpp
+    src/texture_upload.cpp
+    src/tone_map_pass.cpp
     src/upload_buffer.cpp
 )
 add_library(bytee::render ALIAS bytee_render)
@@ -22,6 +25,6 @@ target_include_directories(bytee_render PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT
 target_compile_features(bytee_render PUBLIC cxx_std_23)
 target_link_libraries(bytee_render PUBLIC bytee::gpu_graph bytee::math)
 bytee_add_shaders(bytee_render NAMESPACE bytee::render::shaders
-    SOURCES shaders/mesh.vert shaders/mesh.frag
+    SOURCES shaders/fullscreen.vert shaders/mesh.vert shaders/mesh.frag shaders/tone_map.frag
 )
 bytee_render_configure_target(bytee_render)

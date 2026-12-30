@@ -26,10 +26,18 @@ core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& 
     if (!pipelines) {
         return std::move(pipelines).error();
     }
-    Assets assets{device, desc.limits, desc.frames_in_flight};
-    auto state =
-        std::make_unique<detail::RendererState>(device, assets.store(), std::move(*pipelines), desc.frames_in_flight);
-    return Renderer{std::move(assets), std::move(state)};
+    core::Result<gpu::Sampler> sampler = detail::create_material_sampler(device);
+    if (!sampler) {
+        return std::move(sampler).error();
+    }
+    core::Result<std::unique_ptr<detail::AssetStore>> store =
+        detail::create_asset_store(device, desc.limits, desc.frames_in_flight);
+    if (!store) {
+        return std::move(store).error();
+    }
+    auto state = std::make_unique<detail::RendererState>(device, **store, std::move(*pipelines), std::move(*sampler),
+                                                         desc.frames_in_flight);
+    return Renderer{Assets{std::move(*store)}, std::move(state)};
 }
 
 } // namespace bytee::render

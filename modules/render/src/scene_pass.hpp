@@ -1,5 +1,6 @@
 #pragma once
 
+#include <bytee/gpu/format.hpp>
 #include <bytee/gpu/graph/render_graph.hpp>
 #include <bytee/gpu/handles.hpp>
 #include <bytee/math/vec.hpp>
@@ -21,14 +22,17 @@ struct MeshDraw {
     std::uint32_t instance_count = 0;
 };
 
-// Draws the scene's meshes into a view's target.
+inline constexpr gpu::Format k_light_format = gpu::Format::RGBA16Float;
+inline constexpr gpu::Format k_depth_format = gpu::Format::D32Float;
+
+// Draws the scene's meshes as a camera sees them: how much light arrives from where.
 class ScenePass {
 private:
-    gpu::graph::TextureRef depth_;
+    gpu::graph::TextureRef light_;
 
 public:
     // Set for every draw.
-    gpu::graph::TextureRef target;
+    core::Extent3D extent;
     math::Vec3 background;
     gpu::GraphicsPipelineHandle pipeline;
     std::uint64_t view = 0; // device address
@@ -36,6 +40,9 @@ public:
 
     void setup(gpu::graph::PassBuilder& builder);
     void execute(gpu::graph::PassContext& context);
+
+    // What was drawn, before tone mapping. Valid once the pass is in the graph.
+    [[nodiscard]] gpu::graph::TextureRef light() const noexcept { return light_; }
 };
 
 } // namespace bytee::render::detail

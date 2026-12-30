@@ -18,7 +18,10 @@ struct PackedVertices {
 };
 
 [[nodiscard]] core::Result<void> validate(const MeshDesc& desc);
-[[nodiscard]] PackedVertices pack(std::span<const Vertex> vertices);
+// Of a valid mesh.
+[[nodiscard]] PackedVertices pack(const MeshDesc& desc);
+// One per vertex, averaged over its triangles. Where the UVs say nothing: any direction along the surface.
+[[nodiscard]] std::vector<math::Vec4> compute_tangents(const MeshDesc& desc);
 // Around the middle of the points' box: at most a little larger than the smallest sphere. Not for no points.
 [[nodiscard]] Sphere bounding_sphere(std::span<const math::Vec3> points) noexcept;
 

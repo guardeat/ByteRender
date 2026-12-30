@@ -5,11 +5,12 @@
 namespace bytee::render::detail {
 
 void ScenePass::setup(gpu::graph::PassBuilder& builder) {
-    depth_ =
-        builder.create_texture("scene depth", {.extent = builder.desc(target).extent, .format = gpu::Format::D32Float});
+    light_ = builder.create_texture("scene light", {.extent = extent, .format = k_light_format});
+    const gpu::graph::TextureRef depth =
+        builder.create_texture("scene depth", {.extent = extent, .format = k_depth_format});
     builder.color_attachment(
-        {.texture = target, .clear = {.r = background.x, .g = background.y, .b = background.z, .a = 1.0f}});
-    builder.depth_attachment({.texture = depth_, .store = gpu::StoreOp::DontCare});
+        {.texture = light_, .clear = {.r = background.x, .g = background.y, .b = background.z, .a = 1.0f}});
+    builder.depth_attachment({.texture = depth, .store = gpu::StoreOp::DontCare});
 }
 
 void ScenePass::execute(gpu::graph::PassContext& context) {

@@ -3,8 +3,10 @@
 #include <bytee/math/transform.hpp>
 #include <bytee/math/vec.hpp>
 #include <bytee/render/ids.hpp>
+#include <bytee/render/lights.hpp>
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -13,8 +15,9 @@ namespace bytee::render {
 // One mesh at one place.
 struct Object {
     MeshId mesh;
+    MaterialId material; // none: plain grey
     math::Transform transform;
-    math::Vec4 tint{1.0f, 1.0f, 1.0f, 1.0f}; // multiplies the color; linear, 0 to 1
+    math::Vec4 tint{1.0f, 1.0f, 1.0f, 1.0f}; // multiplies the base color; linear, 0 to 1
     std::uint64_t tag = 0;                   // the caller's own name for it; only ever handed back
 };
 
@@ -25,7 +28,9 @@ private:
     std::vector<Object> objects_;
 
 public:
-    math::Vec3 background; // where nothing is drawn; linear
+    std::optional<Sun> sun;
+    // Where nothing is drawn, and the light that comes from there (ambient light); linear.
+    math::Vec3 background{0.2f, 0.2f, 0.2f};
 
     // Forgets everything, also what is set directly.
     void clear() noexcept;

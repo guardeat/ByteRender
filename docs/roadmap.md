@@ -9,7 +9,7 @@ commit. Features are validated by headless image tests first.
   fixture, CI on Linux (lavapipe), macOS and Windows. In ByteGPU: `bytee_add_shaders` for other projects.
 - [x] **Step 2 — First picture.** `Assets` (meshes), `Frame`, `Camera`, `Renderer`: unlit meshes with a tint. Shapes (box,
   sphere, plane). Sample `01_shapes` in a BytePlatform window.
-- [ ] **Step 3 — Materials and sun.** Metallic-roughness materials, textures with mips, sun, tone mapping.
+- [x] **Step 3 — Materials and sun.** Metallic-roughness materials, textures with mips, sun, tone mapping.
 - [ ] **Step 4 — Many objects.** Culling, sorting, one draw per mesh; benchmark and zero-allocation test.
 - [ ] **Step 5 — Static groups.** Objects uploaded once, divided into regions; measured against Step 4's benchmark.
 - [ ] **Step 6 — Why is it not visible.** `explain()` and `report()`.

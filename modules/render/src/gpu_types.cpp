@@ -22,18 +22,24 @@ std::uint32_t to_unorm8(float value) noexcept {
 
 // The sphere of directions folded onto a square: the upper half is the diamond in its middle, the lower half its
 // corners.
-std::uint32_t pack_normal(math::Vec3 normal) noexcept {
-    const math::Vec3 size = math::abs(normal);
+std::uint32_t pack_direction(math::Vec3 direction) noexcept {
+    const math::Vec3 size = math::abs(direction);
     const float scale = 1.0f / (size.x + size.y + size.z);
-    float x = normal.x * scale;
-    float y = normal.y * scale;
-    if (normal.z < 0.0f) {
+    float x = direction.x * scale;
+    float y = direction.y * scale;
+    if (direction.z < 0.0f) {
         const float folded_x = std::copysign(1.0f - std::abs(y), x);
         const float folded_y = std::copysign(1.0f - std::abs(x), y);
         x = folded_x;
         y = folded_y;
     }
     return to_snorm16(x) | (to_snorm16(y) << 16);
+}
+
+std::uint32_t pack_tangent(math::Vec4 tangent) noexcept {
+    constexpr std::uint32_t k_turned = 1u << 16; // the lowest bit of the second number: half of its rounding error
+    const std::uint32_t direction = pack_direction({tangent.x, tangent.y, tangent.z});
+    return tangent.w < 0.0f ? direction | k_turned : direction & ~k_turned;
 }
 
 // Square roots keep dark tints apart in 8 bits; the shader squares them.

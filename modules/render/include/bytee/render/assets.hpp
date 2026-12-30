@@ -4,7 +4,9 @@
 #include <bytee/gpu/device.hpp>
 #include <bytee/render/bounds.hpp>
 #include <bytee/render/ids.hpp>
+#include <bytee/render/material.hpp>
 #include <bytee/render/mesh.hpp>
+#include <bytee/render/texture.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -21,6 +23,8 @@ struct RendererDesc;
 
 struct AssetLimits {
     std::uint32_t meshes = 1u << 16;
+    std::uint32_t textures = 1u << 14;
+    std::uint32_t materials = 1u << 16;
 };
 
 // What lives longer than a frame, named by ids. Owned by a Renderer. Thread-safe: load on any thread while another
@@ -41,14 +45,21 @@ public:
     Assets& operator=(const Assets&) = delete;
 
     [[nodiscard]] core::Result<MeshId> add_mesh(const MeshDesc& desc);
+    [[nodiscard]] core::Result<TextureId> add_texture(const TextureDesc& desc);
+    [[nodiscard]] core::Result<MaterialId> add_material(const MaterialDesc& desc);
+    // Changes a material wherever it is used, from the next draw on. Fails with InvalidArgument.
+    [[nodiscard]] core::Result<void> set_material(MaterialId material, const MaterialDesc& desc);
+
     void remove(MeshId mesh);
+    void remove(TextureId texture); // materials that use it do without
+    void remove(MaterialId material);
+
     [[nodiscard]] std::optional<Sphere> bounds(MeshId mesh) const; // none: there is no such mesh
 
 private:
     friend core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);
 
-    Assets(gpu::Device& device, const AssetLimits& limits, std::uint32_t frames_in_flight);
-    [[nodiscard]] detail::AssetStore& store() noexcept { return *store_; }
+    explicit Assets(std::unique_ptr<detail::AssetStore> store) noexcept;
 };
 
 } // namespace bytee::render

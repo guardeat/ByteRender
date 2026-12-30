@@ -12,10 +12,11 @@ namespace bytee::render::detail {
 
 // Everything of a vertex but its position.
 struct GpuVertexAttributes {
-    std::uint32_t normal = 0; // octahedral, 2 x 16 bits
+    std::uint32_t normal = 0;  // octahedral, 2 x 16 bits
+    std::uint32_t tangent = 0; // the same, and the bitangent's sign in one bit
     math::Vec2 uv;
 };
-static_assert(sizeof(GpuVertexAttributes) == 12);
+static_assert(sizeof(GpuVertexAttributes) == 16);
 
 struct GpuInstance {
     math::Transform transform;
@@ -24,10 +25,30 @@ struct GpuInstance {
 };
 static_assert(sizeof(GpuInstance) == 48);
 
+struct GpuMaterial {
+    math::Vec3 base_color;
+    float roughness = 0.0f;
+    math::Vec3 emissive;
+    float metallic = 0.0f;
+    float normal_strength = 0.0f;
+    std::uint32_t base_color_texture = 0; // bindless indices
+    std::uint32_t metallic_roughness_texture = 0;
+    std::uint32_t normal_texture = 0;
+    std::uint32_t emissive_texture = 0;
+};
+static_assert(sizeof(GpuMaterial) == 52);
+
 // What a picture's passes share.
 struct GpuView {
     math::Mat4 view_projection;
     std::uint64_t instances = 0; // device addresses
+    std::uint64_t materials = 0;
+    math::Vec3 camera_position;
+    std::uint32_t material_sampler = 0; // bindless index
+    math::Vec3 to_sun;
+    math::Vec3 sun_light;
+    math::Vec3 environment;
+    std::uint32_t padding = 0;
 };
 
 struct GpuDraw { // push constants
@@ -36,7 +57,8 @@ struct GpuDraw { // push constants
     std::uint64_t attributes = 0;
 };
 
-[[nodiscard]] std::uint32_t pack_normal(math::Vec3 normal) noexcept; // unit length
-[[nodiscard]] std::uint32_t pack_tint(math::Vec4 tint) noexcept;     // clamped to 0..1
+[[nodiscard]] std::uint32_t pack_direction(math::Vec3 direction) noexcept; // unit length
+[[nodiscard]] std::uint32_t pack_tangent(math::Vec4 tangent) noexcept;     // w: 1 or -1
+[[nodiscard]] std::uint32_t pack_tint(math::Vec4 tint) noexcept;           // clamped to 0..1
 
 } // namespace bytee::render::detail

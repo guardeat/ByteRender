@@ -4,7 +4,8 @@ namespace bytee::render {
 
 void Frame::clear() noexcept {
     objects_.clear();
-    background = {};
+    sun.reset();
+    background = Frame{}.background;
 }
 
 } // namespace bytee::render
