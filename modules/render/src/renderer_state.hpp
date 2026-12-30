@@ -50,7 +50,8 @@ private:
     InstanceList instances_;
     std::vector<std::uint64_t> instance_lists_;     // where they and those of the static groups are
     std::array<CullVolume, k_max_views> volumes_{}; // what the views see
-    std::array<Picture, k_max_views> pictures_;     // the graph refers to them until it has executed
+    Report report_;
+    std::array<Picture, k_max_views> pictures_; // the graph refers to them until it has executed
 
 public:
     RendererState(gpu::Device& device, AssetStore& assets, Pipelines pipelines, gpu::Sampler material_sampler,
@@ -58,6 +59,7 @@ public:
 
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
                                           std::span<const View> views);
+    [[nodiscard]] const Report& report() const noexcept { return report_; }
 
 private:
     // Fills the pictures with what the views show.

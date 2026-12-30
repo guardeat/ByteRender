@@ -21,6 +21,10 @@ bool is_finite(const math::Transform& transform) noexcept {
            std::isfinite(rotation.x + rotation.y + rotation.z + rotation.w);
 }
 
+bool is_finite(const Sphere& sphere) noexcept {
+    return std::isfinite(sphere.center.x + sphere.center.y + sphere.center.z + sphere.radius);
+}
+
 core::Result<void> validate(const MeshDesc& desc) {
     if (desc.vertices.empty() || desc.indices.empty() || desc.indices.size() % 3 != 0) {
         return core::make_error(core::ErrorCode::InvalidArgument,

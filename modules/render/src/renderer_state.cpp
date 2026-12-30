@@ -1,5 +1,8 @@
 #include "renderer_state.hpp"
 
+#include "mesh_data.hpp"
+#include "problem_counter.hpp"
+
 #include <algorithm>
 #include <utility>
 
@@ -38,6 +41,10 @@ core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Fra
         return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} views, not 1 to {}", views.size(),
                                 k_max_views);
     }
+    if (frame.static_groups().size() >= k_max_instance_lists) {
+        return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} static groups, more than {}",
+                                frame.static_groups().size(), k_max_instance_lists - 1);
+    }
     if (frame.objects().size() > k_max_instances) {
         return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} objects, more than {}",
                                 frame.objects().size(), k_max_instances);
@@ -69,34 +76,50 @@ void RendererState::find_visible(gpu::graph::RenderGraph& graph, const Frame& fr
     }
     const std::span<const CullVolume> volumes = std::span{volumes_}.first(views.size());
 
+    report_.problems.clear();
     items_.begin_frame(frame.objects().size());
     instance_lists_.assign(1, 0); // k_frame_instances: written last
     collect_objects(frame.objects(), assets);
     for (const StaticGroupId id : frame.static_groups()) {
-        const StaticGroup* group = assets.static_group(id);
-        if (group != nullptr && instance_lists_.size() < k_max_instance_lists) {
+        if (const StaticGroup* group = assets.static_group(id)) {
             collect_static_group(*group, volumes, assets);
+        } else {
+            count_problem(report_.problems, ProblemKind::UnknownStaticGroup, 0);
         }
     }
     items_.finish();
 
     instances_.clear();
+    report_.views.clear();
     for (std::size_t i = 0; i < volumes.size(); ++i) {
         pictures_[i].objects.cull(items_.items(), volumes[i]);
         pictures_[i].objects.build(items_, instances_, [&](std::uint32_t index) {
             const Object& object = frame.objects()[index];
-            return to_instance(object, assets.materials().slot(object.material));
+            const std::uint32_t slot = assets.materials().slot(object.material);
+            if (slot == k_plain_material && object.material.is_valid()) {
+                count_problem(report_.problems, ProblemKind::UnknownMaterial, object.tag);
+            }
+            return to_instance(object, slot);
         });
+        report_.views.push_back(pictures_[i].objects.report());
     }
 }
 
 void RendererState::collect_objects(std::span<const Object> objects, const AssetStore::Reader& assets) {
     for (std::uint32_t i = 0; i < objects.size(); ++i) {
         const Object& object = objects[i];
-        if (const Mesh* mesh = assets.mesh(object.mesh)) {
-            items_.add(i, transform_sphere(object.transform, mesh->bounds), object.mesh.index(),
-                       variant_of(object.transform), {}, [&] { return geometry_of(*mesh, assets.geometry()); });
+        const Mesh* mesh = assets.mesh(object.mesh);
+        if (mesh == nullptr) {
+            count_problem(report_.problems, ProblemKind::UnknownMesh, object.tag);
+            continue;
         }
+        const Sphere bounds = transform_sphere(object.transform, mesh->bounds);
+        if (!is_finite(bounds)) {
+            count_problem(report_.problems, ProblemKind::InvalidTransform, object.tag);
+            continue;
+        }
+        items_.add(i, bounds, object.mesh.index(), variant_of(object.transform), {},
+                   [&] { return geometry_of(*mesh, assets.geometry()); });
     }
 }
 
@@ -115,10 +138,13 @@ void RendererState::collect_static_group(const StaticGroup& group, std::span<con
         }
         for (std::uint32_t i = region.items.first; i < region.items.first + region.items.count; ++i) {
             const StaticItem& item = group.items[i];
-            if (const Mesh* mesh = assets.mesh(item.mesh)) {
-                items_.add(i, item.bounds, item.mesh.index(), item.variant, instance_ref(list, i),
-                           [&] { return geometry_of(*mesh, assets.geometry()); });
+            const Mesh* mesh = assets.mesh(item.mesh);
+            if (mesh == nullptr) {
+                count_problem(report_.problems, ProblemKind::UnknownMesh, group.objects[i].tag);
+                continue;
             }
+            items_.add(i, item.bounds, item.mesh.index(), item.variant, instance_ref(list, i),
+                       [&] { return geometry_of(*mesh, assets.geometry()); });
         }
     }
 }

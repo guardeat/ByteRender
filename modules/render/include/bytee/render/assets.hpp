@@ -1,6 +1,7 @@
 #pragma once
 
 #include <bytee/core/result.hpp>
+#include <bytee/core/types.hpp>
 #include <bytee/gpu/device.hpp>
 #include <bytee/render/bounds.hpp>
 #include <bytee/render/ids.hpp>
@@ -22,6 +23,9 @@ class AssetStore;
 
 class Renderer;
 struct RendererDesc;
+struct Camera;
+class Frame;
+enum class Visibility : std::uint8_t;
 
 struct AssetLimits {
     std::uint32_t meshes = 1u << 16;
@@ -66,6 +70,8 @@ public:
 
 private:
     friend core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);
+    friend Visibility explain(const Assets& assets, const Frame& frame, const Camera& camera, core::Extent2D picture,
+                              std::uint64_t tag);
 
     explicit Assets(std::unique_ptr<detail::AssetStore> store) noexcept;
 };

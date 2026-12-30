@@ -1,0 +1,37 @@
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+namespace bytee::render {
+
+// What a view showed.
+struct ViewReport {
+    std::uint32_t objects = 0; // that were drawn; one hidden behind others counts
+    std::uint32_t draw_calls = 0;
+    std::uint64_t triangles = 0;
+};
+
+enum class ProblemKind : std::uint8_t {
+    UnknownMesh,        // no mesh, or a removed one: the object is not drawn
+    UnknownMaterial,    // a removed material: the object is plain grey
+    UnknownStaticGroup, // a removed group: nothing of it is drawn
+    InvalidTransform,   // not a number, or infinite: the object is not drawn
+};
+
+struct Problem {
+    ProblemKind kind = ProblemKind::UnknownMesh;
+    std::uint32_t count = 0;
+    std::uint64_t first_tag = 0; // of the first object that has it; 0 for static groups
+};
+
+// What the last draw() consisted of, and what was wrong with its frame.
+struct Report {
+    std::vector<ViewReport> views;
+    std::vector<Problem> problems; // at most one per kind; empty: all is well
+};
+
+[[nodiscard]] std::string_view to_string(ProblemKind kind) noexcept;
+
+} // namespace bytee::render

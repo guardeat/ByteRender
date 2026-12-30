@@ -7,6 +7,7 @@ add_library(bytee_render STATIC
     src/color.cpp
     src/culling.cpp
     src/draw_list.cpp
+    src/explain.cpp
     src/frame.cpp
     src/geometry_store.cpp
     src/gpu_types.cpp
@@ -16,6 +17,7 @@ add_library(bytee_render STATIC
     src/range_allocator.cpp
     src/renderer.cpp
     src/renderer_state.cpp
+    src/report.cpp
     src/scene_items.cpp
     src/scene_pass.cpp
     src/static_group.cpp

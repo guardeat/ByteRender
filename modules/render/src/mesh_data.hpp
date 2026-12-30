@@ -18,6 +18,7 @@ struct PackedVertices {
 };
 
 [[nodiscard]] bool is_finite(const math::Transform& transform) noexcept;
+[[nodiscard]] bool is_finite(const Sphere& sphere) noexcept;
 [[nodiscard]] core::Result<void> validate(const MeshDesc& desc);
 // Of a valid mesh.
 [[nodiscard]] PackedVertices pack(const MeshDesc& desc);

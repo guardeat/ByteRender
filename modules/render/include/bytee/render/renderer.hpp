@@ -7,6 +7,7 @@
 #include <bytee/render/assets.hpp>
 #include <bytee/render/camera.hpp>
 #include <bytee/render/frame.hpp>
+#include <bytee/render/report.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -57,6 +58,9 @@ public:
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view) {
         return draw(graph, frame, std::span{&view, 1});
     }
+
+    // About the last draw(); changes with the next. What went wrong is here, not in a log.
+    [[nodiscard]] const Report& report() const noexcept;
 
 private:
     friend core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);

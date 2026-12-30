@@ -1,0 +1,15 @@
+#include <bytee/render/report.hpp>
+
+namespace bytee::render {
+
+std::string_view to_string(ProblemKind kind) noexcept {
+    switch (kind) {
+    case ProblemKind::UnknownMesh: return "objects without a mesh, or with a removed one";
+    case ProblemKind::UnknownMaterial: return "objects with a removed material";
+    case ProblemKind::UnknownStaticGroup: return "removed static groups";
+    case ProblemKind::InvalidTransform: return "objects whose transform is not finite";
+    }
+    return "unknown";
+}
+
+} // namespace bytee::render

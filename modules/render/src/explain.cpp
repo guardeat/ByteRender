@@ -1,0 +1,75 @@
+#include "asset_store.hpp"
+#include "culling.hpp"
+#include "mesh_data.hpp"
+
+#include <bytee/render/explain.hpp>
+
+#include <optional>
+#include <span>
+
+namespace bytee::render {
+
+namespace {
+
+Visibility explain_object(const Object& object, const detail::AssetStore::Reader& assets,
+                          const detail::CullVolume& volume) {
+    const detail::Mesh* mesh = assets.mesh(object.mesh);
+    if (mesh == nullptr) {
+        return Visibility::UnknownMesh;
+    }
+    const Sphere bounds = transform_sphere(object.transform, mesh->bounds);
+    if (!detail::is_finite(bounds)) {
+        return Visibility::InvalidTransform;
+    }
+    const detail::SphereTest test = detail::test_sphere(volume, bounds);
+    if (!test.in_front) {
+        return Visibility::BehindCamera;
+    }
+    if (!test.in_view) {
+        return Visibility::OutsideView;
+    }
+    return test.large_enough ? Visibility::Visible : Visibility::SmallerThanPixel;
+}
+
+} // namespace
+
+Visibility explain(const Assets& assets, const Frame& frame, const Camera& camera, core::Extent2D picture,
+                   std::uint64_t tag) {
+    const float aspect = static_cast<float>(picture.width) / static_cast<float>(picture.height);
+    const detail::CullVolume volume = detail::camera_volume(camera, aspect, picture.height);
+    const detail::AssetStore::Reader reader{*assets.store_};
+    std::optional<Visibility> answer;
+    const auto look_through = [&](std::span<const Object> objects) {
+        for (const Object& object : objects) {
+            if (object.tag != tag || answer == Visibility::Visible) {
+                continue;
+            }
+            const Visibility visibility = explain_object(object, reader, volume);
+            if (!answer || visibility == Visibility::Visible) {
+                answer = visibility;
+            }
+        }
+    };
+    look_through(frame.objects());
+    for (const StaticGroupId id : frame.static_groups()) {
+        if (const detail::StaticGroup* group = reader.static_group(id)) {
+            look_through(group->objects);
+        }
+    }
+    return answer.value_or(Visibility::NotInFrame);
+}
+
+std::string_view to_string(Visibility visibility) noexcept {
+    switch (visibility) {
+    case Visibility::Visible: return "visible";
+    case Visibility::NotInFrame: return "not in the frame";
+    case Visibility::UnknownMesh: return "it has no mesh, or a removed one";
+    case Visibility::InvalidTransform: return "its transform is not finite";
+    case Visibility::BehindCamera: return "behind the camera";
+    case Visibility::OutsideView: return "outside the view";
+    case Visibility::SmallerThanPixel: return "smaller than a pixel";
+    }
+    return "unknown";
+}
+
+} // namespace bytee::render

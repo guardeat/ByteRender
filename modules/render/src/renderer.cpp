@@ -18,6 +18,10 @@ core::Result<void> Renderer::draw(gpu::graph::RenderGraph& graph, const Frame& f
     return state_->draw(graph, frame, views);
 }
 
+const Report& Renderer::report() const noexcept {
+    return state_->report();
+}
+
 core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc) {
     if (desc.frames_in_flight == 0) {
         return core::make_error(core::ErrorCode::InvalidArgument, "create_renderer: frames_in_flight is 0");

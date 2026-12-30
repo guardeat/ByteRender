@@ -106,7 +106,7 @@ masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
   benchmark shows the CPU pass to be the limit.
 
 Measured (`bytee_render_benchmarks`, one CPU thread, Apple M5 Pro): `draw()` with 100,000 objects of 100 meshes, about a tenth
-of them visible, takes 0.65 ms (target: under 1 ms), and filling the frame 0.17 ms. The same objects as a static group: 0.08 ms
+of them visible, takes 0.65 to 0.85 ms (target: under 1 ms), and filling the frame 0.17 ms. The same objects as a static group: 0.08 ms
 together; a million static objects: 0.75 ms. Recording the draw commands: 3 microseconds.
 
 ## 7. Looking good by default
@@ -123,9 +123,9 @@ together; a million static objects: 0.75 ms. Recording the draw commands: 3 micr
 ## 8. Why is it not visible?
 The most common question in graphics gets an answer:
 ```cpp
-render::explain(assets, frame, camera, tag);   // Visible / OutsideView / BehindCamera / SmallerThanPixel / UnknownMesh /
-                                               // InvalidTransform / FullyTransparent / NotInFrame
-renderer->report();                            // objects, visible, draw calls, triangles; what was wrong, by tag
+render::explain(assets, frame, camera, picture_size, tag);   // Visible / NotInFrame / UnknownMesh / InvalidTransform /
+                                                             // BehindCamera / OutsideView / SmallerThanPixel
+renderer->report();                  // per view: objects, draw calls, triangles; what was wrong, and with which tag first
 ```
 `explain()` is a pure function of plain data: it costs nothing until it is called, and uses the very functions the renderer
 culls with, so it cannot disagree with the picture. It does not know about objects hidden behind others. The report counts

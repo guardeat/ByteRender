@@ -37,4 +37,12 @@ void DrawList::make_draws(const SceneItems& scene) {
     }
 }
 
+ViewReport DrawList::report() const noexcept {
+    ViewReport report{.objects = visible_count_, .draw_calls = static_cast<std::uint32_t>(draws_.size())};
+    for (const MeshDraw& draw : draws_) {
+        report.triangles += std::uint64_t{draw.geometry.index_count / 3} * draw.instance_count;
+    }
+    return report;
+}
+
 } // namespace bytee::render::detail

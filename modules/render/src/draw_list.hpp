@@ -5,7 +5,7 @@
 #include "mesh_draw.hpp"
 #include "scene_items.hpp"
 
-#include <bytee/render/frame.hpp>
+#include <bytee/render/report.hpp>
 
 #include <cstdint>
 #include <span>
@@ -62,6 +62,7 @@ public:
         return std::span{visible_instances_}.first(visible_count_);
     }
     [[nodiscard]] std::span<const MeshDraw> draws() const noexcept { return draws_; }
+    [[nodiscard]] ViewReport report() const noexcept;
 
 private:
     void make_draws(const SceneItems& scene); // and gives each batch its part of visible_instances_
