@@ -32,19 +32,20 @@ TEST_CASE("Ranges in use never overlap, and none are lost") {
     std::vector<int> owners(k_capacity, 0); // how many ranges cover each place
     std::vector<Range> used;
     std::mt19937 random{7}; // NOLINT: the same numbers every time
+    const auto pick = [&random](std::uint32_t count) { return static_cast<std::uint32_t>(random() % count); };
     const auto mark = [&owners](Range range, int by) {
         for (std::uint32_t i = range.first; i < range.first + range.count; ++i) {
             owners[i] += by;
         }
     };
     for (int step = 0; step < 5000; ++step) {
-        if (random() % 2 == 0) {
-            if (const auto range = allocator.allocate(1 + random() % 50)) {
+        if (pick(2) == 0) {
+            if (const auto range = allocator.allocate(1 + pick(50))) {
                 mark(*range, 1);
                 used.push_back(*range);
             }
         } else if (!used.empty()) {
-            std::swap(used[random() % used.size()], used.back());
+            std::swap(used[pick(static_cast<std::uint32_t>(used.size()))], used.back());
             mark(used.back(), -1);
             allocator.free(used.back());
             used.pop_back();

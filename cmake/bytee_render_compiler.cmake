@@ -1,4 +1,4 @@
-# Compiler setup for BytePlatform-owned targets (libraries, tests): language level, warnings, LTO,
+# Compiler setup for ByteRender-owned targets (libraries, tests): language level, warnings, LTO,
 # sanitizers, formatting.
 
 include(CheckIPOSupported)
@@ -30,9 +30,10 @@ function(bytee_render_configure_target target)
             -Wnon-virtual-dtor -Woverloaded-virtual -Wold-style-cast
             -Wnull-dereference -Wimplicit-fallthrough -Wformat=2 -Wmisleading-indentation
         )
-        # GCC warns about fields a designated initializer leaves out; they take their defaults, on purpose.
+        # GCC warns about fields a designated initializer leaves out; they take their defaults, on purpose. Its null
+        # dereference analysis gives false alarms on core::Result (see ByteGPU's bytee_compiler.cmake); Clang's stays on.
         if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-            target_compile_options(${target} PRIVATE -Wno-missing-field-initializers)
+            target_compile_options(${target} PRIVATE -Wno-missing-field-initializers -Wno-null-dereference)
         endif()
         # Source locations (asserts) show paths relative to the source tree, never absolute ones.
         target_compile_options(${target} PRIVATE "-fmacro-prefix-map=${PROJECT_SOURCE_DIR}/=")
