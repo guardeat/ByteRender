@@ -1,0 +1,37 @@
+# ByteRender — Roadmap
+
+One step per prompt. Each step: plan → implement → from-scratch build of every preset, tests, samples (zero noise) → one
+commit. Features are validated by headless image tests first.
+
+## Phase 1 — A picture, fast
+- [x] **Step 0 — Rules & design.** `CLAUDE.md`, `docs/architecture.md`, `docs/roadmap.md`.
+- [ ] **Step 1 — Build system.** CMake, presets, ByteGPU and ByteMath from siblings or pinned, shaders, doctest, GPU test
+  fixture, CI on Linux (lavapipe), macOS and Windows. In ByteGPU: `bytee_add_shaders` for other projects.
+- [ ] **Step 2 — First picture.** `Assets` (meshes), `Frame`, `Camera`, `Renderer`: unlit meshes with a tint. Shapes (box,
+  sphere, plane). Sample `01_shapes` in a BytePlatform window.
+- [ ] **Step 3 — Materials and sun.** Metallic-roughness materials, textures with mips, sun, tone mapping.
+- [ ] **Step 4 — Many objects.** Culling, sorting, one draw per mesh; benchmark and zero-allocation test.
+- [ ] **Step 5 — Static groups.** Objects uploaded once, divided into regions; measured against Step 4's benchmark.
+- [ ] **Step 6 — Why is it not visible.** `explain()` and `report()`.
+
+## Phase 2 — Looking good
+- [ ] **Step 7 — Skinning and lines.** Compute skinning, debug lines. Then ByteAnimation's samples drop their `ScenePass`
+  (own commit there).
+- [ ] **Step 8 — Anti-aliasing.** MSAA in ByteGPU (own commit there), then here.
+- [ ] **Step 9 — Sun shadows.** Four stable cascades.
+- [ ] **Step 10 — Sky and ambient light.** Both from the sun's direction, or from a cube texture.
+- [ ] **Step 11 — Many lights.** Point and spot lights in cells; GPU timestamps in ByteGPU (own commit there) to measure.
+- [ ] **Step 12 — Masked and transparent materials.**
+
+## Phase 3 — Using it for real
+- [ ] **Step 13 — glTF.** `bytee::render_gltf`: whole models in one call.
+- [ ] **Step 14 — Captures.** `save_capture()`, `load_capture()`, a viewer sample.
+- [ ] **Step 15 — Several threads.** Loading while drawing, ids usable before their data has arrived, culling through the
+  caller's `parallel_for`. TSan tests.
+
+ByteRuntime's `runtime_render` can start after Step 7: from then on `Frame` only gains fields.
+
+## Later (measure or need first)
+- Levels of detail made on `add_mesh`, chosen by their error in pixels
+- Shadow cascades redrawn only where something moved; spot light shadows
+- Culling on the GPU, compressed textures, bloom, decals, particles, materials with the user's own surface function

@@ -5,7 +5,7 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
 **Correctness, ease of use and performance — none optional.**
 
 - Design: `docs/architecture.md`
-- Plan: `docs/roadmap.md` (not written yet: agree on the design with the user first)
+- Plan: `docs/roadmap.md`
 
 ## Workflow
 1. One roadmap step at a time. Never implement beyond the current step.
@@ -28,6 +28,22 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
 5. Rendering never requires a window: features are validated by headless image tests.
 6. **No sentinel values, no parallel arrays where a struct fits**, strong ids instead of interchangeable integers.
 7. No heap allocation, exceptions, RTTI, virtual calls or locks in per-draw work.
+8. **No pipeline is created after `create_renderer()`.** Materials are data, never shader variants.
+9. The library does not log per frame: what went wrong is in the report, by object tag.
+
+## Glossary (use these words consistently)
+| Term | Meaning |
+|---|---|
+| assets | what lives longer than a frame: meshes, textures, materials, static groups (`Assets`) |
+| frame | everything visible at one moment, as plain data (`Frame`) |
+| object | one mesh at one place with one material, in a frame or a static group (`Object`) |
+| static group | objects that never move, uploaded once (`StaticGroupId`) |
+| tag | the caller's own 64-bit name for an object; the library only hands it back |
+| camera | from where and how wide the world is seen (`Camera`) |
+| view | a camera and the texture it is drawn into (`View`) |
+| instance | an object as the GPU reads it, 48 bytes; internal. Not `gpu::Instance`, the connection to the graphics API |
+| pass | one node of the render graph |
+| report | what a drawn frame consisted of and what was wrong with it (`Report`) |
 
 ## Error handling
 - The library never throws. Fallible operations return `core::Result<T>`; create errors with
@@ -42,7 +58,7 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
   `template <size_t QueueCount_>`
 - Private members: trailing underscore — `impl_`, `entries_`. Public fields of plain structs: plain — `desc.name`
 - Constants: `k_` prefix — `k_max_frames_in_flight`
-- Macros: `BYTEE_RENDER_` prefix, `UPPER_SNAKE_CASE`
+- Macros: `BYTEE_RENDER_` prefix, `UPPER_SNAKE_CASE`; `BYTEE_ASSERT` and `BYTEE_TRY` are `bytee::core`'s
 - Namespaces (all lowercase): `bytee::render`; ByteGPU as `bytee::gpu`, `bytee::gpu::graph`. Macros and code inside
   namespace `std` (e.g. `std::hash` specializations) spell names fully qualified: `::bytee::...`.
 - Files: `snake_case.hpp` / `snake_case.cpp`, one main type per file. CMake modules: `snake_case.cmake`.

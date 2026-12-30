@@ -1,34 +1,154 @@
 # ByteRender — Architecture
 
-Status: **scope only.** What is written here is agreed; the design itself and the roadmap come next. Change this document
-before changing a decision below.
+Status: **agreed; being built** (see the roadmap). Change this document before changing a decision below.
 
-## 1. What it is
-- Draws a world made of meshes, materials, lights and cameras.
-- Knows no ECS, no scene hierarchy, no window and no game: those hand it what to draw.
-- Never requires a window: whatever it draws can be drawn into a texture and tested as an image.
+## 1. Goals
+- **Easy**: a lit, shadowed picture in about ten lines. Good defaults; everything else is one field away.
+- **Honest**: when something is not on screen, the library can say why (§8).
+- **Fast by construction**: work grows with what is *different* in a frame, not with how much is in it. No shader is ever
+  compiled while the game runs.
+- **Small**: one way to light, one way to draw. Few pipelines, few concepts.
 
-## 2. Layers
+Not goals: an ECS, a scene hierarchy, windows, asset files in the core library, ray tracing, global illumination, an editor.
+
+## 2. Example
+```cpp
+core::Result<render::Renderer> renderer = render::create_renderer(device, {.target_format = swapchain.format()});
+render::Assets& assets = renderer->assets();
+const render::MeshId box = *assets.add_mesh(render::make_box({0.5f, 0.5f, 0.5f}));
+const render::MaterialId gold =
+    *assets.add_material({.base_color = render::srgb(0xFFC457), .metallic = 1.0f, .roughness = 0.3f});
+
+render::Frame frame;                                     // kept: its memory is reused
+while (running) {
+    frame.clear();
+    frame.sun = render::Sun{.direction = {-0.4f, -1.0f, -0.3f}};
+    frame.add({.mesh = box, .material = gold, .transform = {.translation = {0.0f, 1.0f, 0.0f}}});
+    frame.add(render::PointLight{.position = {2.0f, 2.0f, 0.0f}, .range = 8.0f});
+
+    renderer->draw(graph, frame, {.camera = camera, .target = backbuffer});
+}
+```
+
+## 3. Layers
 
 | Layer | Knows |
 |---|---|
-| ByteScene (planned) | what is in the world: entities, hierarchy, transforms |
+| ByteRuntime (`runtime_render`) | entities; fills a `Frame` from them |
 | **ByteRender** | **how the world looks: meshes, materials, lights, cameras, culling, passes** |
 | ByteGPU | how the GPU is told: device, resources, commands (`bytee::gpu`), render graph (`bytee::gpu::graph`) |
 | ByteMath | vectors, matrices, transforms |
 
 - The render graph stays in ByteGPU: it orders passes and places barriers, and knows neither meshes nor lights. ByteRender
-  adds passes to a graph; applications can add their own (a UI, a compute job).
-- ByteScene's bridge to ByteRender belongs to ByteScene, as an optional module. ByteRender never depends on it.
+  adds passes to the caller's graph, so an application can put its own before or after them (a UI, a compute job).
+- `bytee::core` (ByteGPU) provides `Result`, `Logger` and `BYTEE_ASSERT`; ByteRender has none of its own.
 
-## 3. The frame is data
-What to draw is handed over as a **frame snapshot**: plain data for one frame (the objects, lights and the camera), not
-references into a living world. The game can then change its world while the frame is drawn, which is what allows
-rendering on a thread of its own later.
+## 4. Three objects
 
-## 4. First user
-ByteAnimation's samples draw their characters with a hand-written `ScenePass`. ByteRender is to replace it, so it needs
-skinned meshes.
+| Object | Is | Thread |
+|---|---|---|
+| `Assets` | what lives long: meshes, textures, materials, static groups. Named by ids (`MeshId`, ...) | any |
+| `Frame` | what is seen now: objects, lights, sun, sky, debug lines. Plain data | whoever fills it |
+| `Renderer` | the passes and pipelines; turns a `Frame` into passes of a graph | one at a time |
 
-## Open
-Everything else: resources and their ids, the material model, which passes there are, shadows, the snapshot's exact form.
+- `create_renderer()` makes the renderer, which owns its `Assets`. No global state.
+- **Ids carry a generation.** A removed mesh leaves stale ids that draw nothing and are reported (§8), never another mesh.
+  ByteGPU keeps GPU memory alive until the GPU is done with it, so `remove()` is safe at any time.
+- **The frame is a value.** It holds ids and numbers, never pointers into the game's world: the game may change its world
+  while the frame is drawn, on another thread. It can also be copied, compared, saved and drawn again (§9).
+- An object is `{mesh, material (none: plain grey), transform, tint, tag}`. The tag is 64 bits of the caller's (an
+  `ecs::Entity` fits); reports name objects by it.
+- The camera is not part of the frame: one frame can be drawn from several (`draw` takes a list of views: split screen, a
+  map). Uploads and skinning happen once, culling once per view.
+- **Static groups** are for what never moves. `assets.add_static_group(objects)` uploads them once; `frame.add(group)`
+  shows them all. They are divided into regions, so what is out of view is skipped a region at a time; the rest is
+  culled and drawn like any other object. No geometry is copied or merged, unlike classic static batching.
+- Skinned objects bring their joint matrices (ByteAnimation's output) as a span; the frame copies them.
+
+## 5. How a frame is drawn
+```
+frame ── upload ── skin (compute) ─┬─ per view: cull ── sort ── shadows ── color (MSAA, HDR) ── tone map ── target
+                                   └─ one path from here on: skinned and static are the same
+```
+
+**Forward shading with clustered lights**, not deferred. One path for opaque and transparent, little memory traffic (Apple's
+tile-based GPUs, integrated GPUs), and it allows MSAA. The view volume is divided into cells; each pixel looks only at the
+lights of its cell.
+
+**MSAA, no temporal anti-aliasing.** Sharp pictures without ghosting, and the renderer never needs last frame's data.
+Shiny surfaces, which MSAA does not help, are widened by how fast their normal changes. Costs one addition to ByteGPU (§10).
+
+**Skinning runs once per frame, in compute**, into a buffer all passes read. Four shadow cascades and the color pass would
+otherwise skin five times, and every pipeline would exist twice.
+
+**All pipelines are made by `create_renderer()`.** A material is numbers in a buffer, not a shader: there are no variants to
+compile later, so the game never stutters over a new material. Pipelines differ only where the GPU demands it: opaque,
+masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
+
+## 6. Drawing much with little
+- **One draw per distinct mesh, not per object** (instancing, always on). The material is part of the instance, not of the draw: a thousand boxes in
+  a thousand materials are one draw call.
+- **48 bytes per instance**: the transform as ByteMath has it (translation, rotation, scale: 40 bytes), a material index and
+  a tint. No matrices are built or uploaded; the vertex shader applies the transform.
+- **Positions apart from everything else** (12 bytes; normal, tangent and UV: 16 more). Shadows and depth read positions only.
+- All meshes share large vertex and index buffers: nothing is rebound between draws.
+- **Culling** tests bounding spheres in one linear pass per view, on the CPU. The caller may pass a function that spreads
+  loops over threads (the shape of ByteRuntime's `parallel_for`); without one, everything runs on the calling thread.
+- No allocation per frame once sizes have settled (tested).
+- Culling on the GPU needs indirect draws in ByteGPU, which Metal supports poorly through MoltenVK. It is added only if the
+  benchmark shows the CPU pass to be the limit.
+
+Targets, to be confirmed or corrected by the benchmark of Step 4: 100,000 objects of 100 meshes, 10,000 of them visible, in
+under 1 ms on one CPU thread (Apple M5 Pro).
+
+## 7. Looking good by default
+- Metallic-roughness materials, as in glTF. Colors in the API are linear; `srgb(0xFFC457)` converts.
+- **The sky lights the world**: it is computed from the sun's direction, and the ambient light is computed from the sky. Move
+  the sun and sky, ambient light and shadows follow. A cube texture can take its place.
+- Light intensity 1 means: a white surface facing the light appears white. No lumen or lux to look up.
+- Sun shadows in 4 cascades (from ByteGPU's `06_shadows` sample). Spot light shadows later.
+- HDR inside, tone mapped at the end; exposure is one number.
+
+## 8. Why is it not visible?
+The most common question in graphics gets an answer:
+```cpp
+render::explain(assets, frame, camera, tag);   // Visible / OutsideView / BehindCamera / SmallerThanPixel / UnknownMesh /
+                                               // InvalidTransform / FullyTransparent / NotInFrame
+renderer->report();                            // objects, visible, draw calls, triangles; what was wrong, by tag
+```
+`explain()` is a pure function of plain data: it costs nothing until it is called, and uses the very functions the renderer
+culls with, so it cannot disagree with the picture. It does not know about objects hidden behind others. The report counts
+problems (unknown ids, transforms with NaN, too many lights); the library never logs per frame.
+
+## 9. A frame in a file
+Because a frame is data, `save_capture()` can write it with the meshes, textures and materials it uses. A wrong or slow
+picture becomes a file: opened in a viewer, attached to a bug report, or drawn again by a test. It is also how the benchmarks
+get realistic frames.
+
+## 10. What ByteGPU needs first
+Each its own commit there, made in the step that needs it.
+
+| Addition | For |
+|---|---|
+| `bytee_add_shaders` callable from other projects | Step 1 (done) |
+| MSAA attachments with resolve | Step 8 |
+| GPU timestamps | Step 11: measuring passes |
+| BC7 / ASTC textures | later: texture memory |
+
+**Known limit:** on macOS ByteGPU can have about 1200 textures at once (MoltenVK). Enough to start; `add_texture` fails
+cleanly beyond it. Texture arrays are the way out if a game gets there.
+
+## 11. Layout
+```
+modules/render/    bytee::render: include/bytee/render/*.hpp, src/, shaders/
+modules/gltf/      bytee::render_gltf (optional): meshes, materials, textures from glTF files into Assets
+tests/  benchmarks/  samples/  docs/
+```
+
+## 12. Testing
+- Image tests without a window, checking properties (this pixel is lit, that one in shadow, the two halves are equal), so
+  they hold on every driver; CI runs them on lavapipe.
+- Batching, sorting, culling and light cells are functions on plain data, tested without a GPU, culling against a naive model.
+- The GPU fixture and image comparison are ByteGPU's own test helpers (`tests/support`), compiled from its source tree.
+- The same frame drawn twice gives the same image.
+- Zero-allocation test for `Frame` and `draw()`; benchmark for many objects.
