@@ -29,7 +29,7 @@ target_include_directories(bytee_render_tests PRIVATE "${PROJECT_SOURCE_DIR}/mod
 # What is drawn, without a window. "support/..." are ByteGPU's test helpers: the device fixture, which fails a test on any
 # warning of the validation layer, and image comparison.
 bytee_render_add_test_executable(bytee_render_image_tests
-    SOURCES image/test_color_output.cpp image/test_explain.cpp image/test_materials.cpp image/test_lines.cpp image/test_objects.cpp image/test_skinning.cpp
+    SOURCES image/test_antialiasing.cpp image/test_color_output.cpp image/test_explain.cpp image/test_materials.cpp image/test_lines.cpp image/test_objects.cpp image/test_skinning.cpp
             image/test_static_groups.cpp
     LIBRARIES bytee::render
     LABELS gpu

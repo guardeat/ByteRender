@@ -25,6 +25,8 @@ struct RendererDesc {
     gpu::Format target_format = gpu::Format::BGRA8Srgb; // of every View::target
     // How many draws the GPU may be behind: the swapchain's number, or more.
     std::uint32_t frames_in_flight = 2;
+    // Per pixel, for smooth edges: 1 (jagged), 2, 4 or 8. 4 works on every GPU; others may give NotSupported.
+    std::uint32_t sample_count = 4;
     AssetLimits limits;
 };
 

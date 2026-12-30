@@ -6,6 +6,7 @@
 #include <bytee/gpu/device.hpp>
 
 #include <array>
+#include <cstdint>
 
 namespace bytee::render::detail {
 
@@ -17,7 +18,8 @@ struct Pipelines {
     gpu::ComputePipeline skin;
 };
 
-[[nodiscard]] core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target_format);
+[[nodiscard]] core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target_format,
+                                                       std::uint32_t sample_count);
 [[nodiscard]] core::Result<gpu::Sampler> create_material_sampler(gpu::Device& device);
 
 } // namespace bytee::render::detail

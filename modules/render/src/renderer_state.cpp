@@ -33,12 +33,13 @@ float aspect_of(core::Extent3D extent) noexcept {
 } // namespace
 
 RendererState::RendererState(gpu::Device& device, AssetStore& assets, Pipelines pipelines,
-                             gpu::Sampler material_sampler, std::uint32_t frames_in_flight)
+                             gpu::Sampler material_sampler, std::uint32_t frames_in_flight, std::uint32_t sample_count)
     : device_(device)
     , assets_(assets)
     , pipelines_(std::move(pipelines))
     , material_sampler_(std::move(material_sampler))
-    , buffers_(frames_in_flight) {}
+    , buffers_(frames_in_flight)
+    , sample_count_(sample_count) {}
 
 core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Frame& frame,
                                        std::span<const View> views) {
@@ -150,6 +151,7 @@ core::Result<void> RendererState::add_picture(gpu::graph::RenderGraph& graph, co
 
     PicturePasses& passes = pictures_[index];
     passes.scene.extent = extent;
+    passes.scene.sample_count = sample_count_;
     passes.scene.background = frame.background;
     for (std::uint32_t i = 0; i < k_mesh_variant_count; ++i) {
         passes.scene.pipelines[i] = pipelines_.mesh[i];

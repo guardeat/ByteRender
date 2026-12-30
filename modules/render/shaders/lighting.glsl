@@ -21,6 +21,16 @@ Surface make_surface(vec3 position, vec3 normal, vec3 to_camera, vec3 base_color
     return surface;
 }
 
+// Where the normal turns within a pixel, highlights are smaller than the pixel and would flicker: such surfaces count as
+// rougher. After Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing".
+float widened_roughness(float roughness, vec3 normal) {
+    const vec3 across = dFdx(normal);
+    const vec3 down = dFdy(normal);
+    const float variance = min(0.5 * (dot(across, across) + dot(down, down)), 0.18);
+    const float alpha = roughness * roughness;
+    return sqrt(sqrt(min(alpha * alpha + variance, 1.0)));
+}
+
 // Light that reaches the camera from a light of intensity 1.
 vec3 reflect_light(Surface surface, vec3 to_light) {
     const float n_dot_l = dot(surface.normal, to_light);

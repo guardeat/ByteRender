@@ -26,7 +26,7 @@ core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& 
     if (desc.frames_in_flight == 0) {
         return core::make_error(core::ErrorCode::InvalidArgument, "create_renderer: frames_in_flight is 0");
     }
-    core::Result<detail::Pipelines> pipelines = detail::create_pipelines(device, desc.target_format);
+    core::Result<detail::Pipelines> pipelines = detail::create_pipelines(device, desc.target_format, desc.sample_count);
     if (!pipelines) {
         return std::move(pipelines).error();
     }
@@ -40,7 +40,7 @@ core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& 
         return std::move(store).error();
     }
     auto state = std::make_unique<detail::RendererState>(device, **store, std::move(*pipelines), std::move(*sampler),
-                                                         desc.frames_in_flight);
+                                                         desc.frames_in_flight, desc.sample_count);
     return Renderer{Assets{std::move(*store)}, std::move(state)};
 }
 

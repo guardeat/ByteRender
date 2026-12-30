@@ -81,18 +81,19 @@ tile-based GPUs, integrated GPUs), and it allows MSAA. The view volume is divide
 lights of its cell.
 
 **MSAA, no temporal anti-aliasing.** Sharp pictures without ghosting, and the renderer never needs last frame's data.
-Shiny surfaces, which MSAA does not help, are widened by how fast their normal changes. Costs one addition to ByteGPU (§10).
+Every sample is tone mapped before they are averaged, so edges against the sun are as smooth as others. Highlights, which
+MSAA does not help, are widened by how fast the surface's normal changes within a pixel.
 
-**Skinning runs once per frame, in compute**, into a buffer all passes read, and only for characters some view shows. Four shadow cascades and the color pass would
-otherwise skin five times, and every pipeline would exist twice.
+**Skinning runs once per frame, in compute**, into a buffer all passes read, and only for characters some view shows. Four
+shadow cascades and the color pass would otherwise skin five times, and every pipeline would exist twice.
 
 **All pipelines are made by `create_renderer()`.** A material is numbers in a buffer, not a shader: there are no variants to
 compile later, so the game never stutters over a new material. Pipelines differ only where the GPU demands it: opaque,
 masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
 
 ## 6. Drawing much with little
-- **One draw per distinct mesh, not per object** (instancing, always on). The material is part of the instance, not of the draw: a thousand boxes in
-  a thousand materials are one draw call.
+- **One draw per distinct mesh, not per object** (instancing, always on). The material is part of the instance, not of the
+  draw: a thousand boxes in a thousand materials are one draw call.
 - **48 bytes per instance**: the transform as ByteMath has it (translation, rotation, scale: 40 bytes), a material index and
   a tint. No matrices are built or uploaded; the vertex shader applies the transform.
 - **An object is sent once, however many views show it.** What a view shows is a list of places among the instances, 4 bytes
@@ -144,7 +145,7 @@ Each its own commit there, made in the step that needs it.
 | Addition | For |
 |---|---|
 | `bytee_add_shaders` callable from other projects | Step 1 (done) |
-| MSAA attachments with resolve | Step 8 |
+| Multisampled textures whose samples shaders can read, alpha to coverage | Step 8 (done) |
 | GPU timestamps | Step 11: measuring passes |
 | BC7 / ASTC textures | later: texture memory |
 

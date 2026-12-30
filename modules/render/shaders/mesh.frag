@@ -30,9 +30,11 @@ void main() {
     const vec3 base_color =
         material.base_color * sample_material(material.base_color_texture).rgb * in_tint.rgb;
     const vec4 metallic_roughness = sample_material(material.metallic_roughness_texture);
+    const vec3 normal = mapped_normal(material);
     const Surface surface =
-        make_surface(in_position, mapped_normal(material), normalize(pc.view.camera_position - in_position), base_color,
-                     material.metallic * metallic_roughness.b, material.roughness * metallic_roughness.g);
+        make_surface(in_position, normal, normalize(pc.view.camera_position - in_position), base_color,
+                     material.metallic * metallic_roughness.b,
+                     widened_roughness(material.roughness * metallic_roughness.g, normal));
 
     vec3 light = reflect_light(surface, pc.view.to_sun) * pc.view.sun_light;
     const vec3 mirrored = mirrored_part(surface);

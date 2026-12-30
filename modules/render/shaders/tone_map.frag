@@ -1,11 +1,11 @@
 #version 460
-#extension GL_EXT_samplerless_texture_functions : require
 #extension GL_GOOGLE_include_directive : require
 #include "bytee/bindless.glsl"
 #include "srgb.glsl"
 
 layout(push_constant) uniform PushConstants {
     uint source;
+    int sample_count;
     float exposure;
     uint encode_srgb; // the target's format does not do it
 } pc;
@@ -27,8 +27,17 @@ vec3 tone_map(vec3 color) {
     return mix(color * (new_peak / peak), vec3(new_peak), white);
 }
 
+vec3 light_of_sample(ivec2 pixel, int index) {
+    return pc.sample_count == 1 ? texelFetch(bytee_textures_2d[pc.source], pixel, 0).rgb
+                                : bytee_load_2d_ms(pc.source, pixel, index).rgb;
+}
+
 void main() {
-    const vec3 light = texelFetch(bytee_textures_2d[pc.source], ivec2(gl_FragCoord.xy), 0).rgb;
-    const vec3 color = tone_map(light * pc.exposure);
+    // Each sample by itself: averaged as light, one very bright sample would outweigh the others and its edges be jagged.
+    vec3 color = vec3(0.0);
+    for (int i = 0; i < pc.sample_count; ++i) {
+        color += tone_map(light_of_sample(ivec2(gl_FragCoord.xy), i) * pc.exposure);
+    }
+    color /= float(pc.sample_count);
     out_color = vec4(pc.encode_srgb != 0 ? to_srgb(color) : color, 1.0);
 }

@@ -58,6 +58,7 @@ private:
     gpu::Sampler material_sampler_;
     std::vector<FrameBuffers> buffers_;
     std::uint32_t buffer_index_ = 0;
+    std::uint32_t sample_count_;
     SkinnedVertices skinned_vertices_;
 
     // Of the frame being drawn.
@@ -72,7 +73,7 @@ private:
 
 public:
     RendererState(gpu::Device& device, AssetStore& assets, Pipelines pipelines, gpu::Sampler material_sampler,
-                  std::uint32_t frames_in_flight);
+                  std::uint32_t frames_in_flight, std::uint32_t sample_count);
 
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
                                           std::span<const View> views);

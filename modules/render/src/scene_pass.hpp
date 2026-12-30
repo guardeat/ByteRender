@@ -25,6 +25,7 @@ private:
 public:
     // Set for every draw.
     core::Extent3D extent;
+    std::uint32_t sample_count = 1;
     math::Vec3 background;
     std::array<gpu::GraphicsPipelineHandle, k_mesh_variant_count> pipelines;
     std::uint64_t view = 0; // device address
@@ -35,7 +36,7 @@ public:
     void setup(gpu::graph::PassBuilder& builder);
     void execute(gpu::graph::PassContext& context);
 
-    // What was drawn, before tone mapping. Valid once the pass is in the graph.
+    // What was drawn, before tone mapping, with all its samples. Valid once the pass is in the graph.
     [[nodiscard]] gpu::graph::TextureRef light() const noexcept { return light_; }
 };
 
