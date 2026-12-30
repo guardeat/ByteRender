@@ -11,17 +11,29 @@
 
 namespace bytee::render::detail {
 
+namespace {
+
+core::Result<gpu::GraphicsPipeline> create_mesh_pipeline(gpu::Device& device, MeshVariant variant) {
+    const bool mirrored = variant == MeshVariant::Mirrored;
+    return device.create_graphics_pipeline({.vertex = {.spirv = shaders::mesh_vert},
+                                            .fragment = {.spirv = shaders::mesh_frag},
+                                            .color_formats = std::span{&k_light_format, 1},
+                                            .depth_format = k_depth_format,
+                                            .cull = mirrored ? gpu::CullMode::Front : gpu::CullMode::Back,
+                                            .depth = {.test = true, .write = true},
+                                            .debug_name = mirrored ? "mesh, mirrored" : "mesh"});
+}
+
+} // namespace
+
 core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target_format) {
-    core::Result<gpu::GraphicsPipeline> mesh =
-        device.create_graphics_pipeline({.vertex = {.spirv = shaders::mesh_vert},
-                                         .fragment = {.spirv = shaders::mesh_frag},
-                                         .color_formats = std::span{&k_light_format, 1},
-                                         .depth_format = k_depth_format,
-                                         .cull = gpu::CullMode::Back,
-                                         .depth = {.test = true, .write = true},
-                                         .debug_name = "mesh"});
-    if (!mesh) {
-        return std::move(mesh).error();
+    Pipelines pipelines;
+    for (std::uint32_t i = 0; i < k_mesh_variant_count; ++i) {
+        core::Result<gpu::GraphicsPipeline> mesh = create_mesh_pipeline(device, static_cast<MeshVariant>(i));
+        if (!mesh) {
+            return std::move(mesh).error();
+        }
+        pipelines.mesh[i] = std::move(*mesh);
     }
     core::Result<gpu::GraphicsPipeline> tone_map =
         device.create_graphics_pipeline({.vertex = {.spirv = shaders::fullscreen_vert},
@@ -31,7 +43,8 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target
     if (!tone_map) {
         return std::move(tone_map).error();
     }
-    return Pipelines{.mesh = std::move(*mesh), .tone_map = std::move(*tone_map)};
+    pipelines.tone_map = std::move(*tone_map);
+    return pipelines;
 }
 
 core::Result<gpu::Sampler> create_material_sampler(gpu::Device& device) {

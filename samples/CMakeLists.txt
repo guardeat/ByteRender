@@ -17,3 +17,4 @@ endfunction()
 
 bytee_render_add_sample(01_shapes)
 bytee_render_add_sample(02_materials)
+bytee_render_add_sample(03_many_objects)

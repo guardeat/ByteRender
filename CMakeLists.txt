@@ -35,6 +35,10 @@ bytee_render_add_bytegpu(bytegpu_dir)
 
 add_subdirectory(modules/render)
 
+if(BYTEE_RENDER_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
+
 if(BYTEE_RENDER_BUILD_SAMPLES)
     add_subdirectory(samples)
 endif()

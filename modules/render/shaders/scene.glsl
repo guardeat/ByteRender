@@ -35,10 +35,12 @@ struct Material {
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Positions { vec3 at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Attributes { VertexAttributes at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Instances { Instance at[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Indices { uint at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Materials { Material at[]; };
 
 layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer View {
     mat4 view_projection;
+    Indices visible; // what this view shows: places in `instances`
     Instances instances;
     Materials materials;
     vec3 camera_position;

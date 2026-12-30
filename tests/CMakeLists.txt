@@ -21,7 +21,7 @@ endfunction()
 
 # Plain data and functions: no GPU.
 bytee_render_add_test_executable(bytee_render_tests
-    SOURCES test_camera.cpp test_color.cpp test_mesh.cpp test_range_allocator.cpp
+    SOURCES test_camera.cpp test_color.cpp test_culling.cpp test_draw_list.cpp test_mesh.cpp test_range_allocator.cpp
     LIBRARIES bytee::render
 )
 target_include_directories(bytee_render_tests PRIVATE "${PROJECT_SOURCE_DIR}/modules/render/src") # its internals
@@ -37,3 +37,20 @@ target_include_directories(bytee_render_image_tests SYSTEM PRIVATE "${bytegpu_di
 bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::tests::shaders
     SOURCES shaders/fullscreen.vert shaders/solid.frag
 )
+
+# Zero-allocation tests replace the global operator new (allocation/counting_allocator.cpp), so they are a program of their
+# own.
+bytee_render_add_test_executable(bytee_render_allocation_tests
+    SOURCES allocation/test_draw_allocations.cpp
+    LIBRARIES bytee::render
+    LABELS gpu
+)
+target_sources(bytee_render_allocation_tests PRIVATE allocation/counting_allocator.cpp)
+target_include_directories(bytee_render_allocation_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(bytee_render_allocation_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
+
+# The benchmark runs as a test in quick mode: judged by its exit code only.
+if(TARGET bytee_render_benchmarks)
+    add_test(NAME bytee_render_benchmarks.quick COMMAND bytee_render_benchmarks --quick)
+    set_tests_properties(bytee_render_benchmarks.quick PROPERTIES LABELS "gpu;benchmark")
+endif()

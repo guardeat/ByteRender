@@ -1,0 +1,126 @@
+#include "draw_list.hpp"
+#include "scene_items.hpp"
+
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <map>
+#include <random>
+#include <vector>
+
+namespace math = bytee::math;
+namespace render = bytee::render;
+namespace detail = bytee::render::detail;
+using detail::MeshVariant;
+
+namespace {
+
+constexpr detail::CullVolume k_everything{
+    .forward = {0.0f, 0.0f, 1.0f}, .sides = {.offset = 1e9f}, .top_and_bottom = {.offset = 1e9f}, .near_depth = -1e9f};
+// Sees what has a positive X only.
+constexpr detail::CullVolume k_right_half{
+    .forward = {1.0f, 0.0f, 0.0f}, .sides = {.offset = 1e9f}, .top_and_bottom = {.offset = 1e9f}, .near_depth = 0.0f};
+
+struct TestObject {
+    float x = 0.0f;
+    std::uint32_t mesh = 0;
+    MeshVariant variant = MeshVariant::Regular;
+};
+
+// A mesh is known by its first index here.
+detail::MeshGeometry geometry_of(std::uint32_t mesh) {
+    return {.page = mesh % 3, .first_index = mesh, .index_count = 3};
+}
+
+detail::SceneItems make_scene(const std::vector<TestObject>& objects) {
+    detail::SceneItems scene;
+    scene.begin_frame(objects.size());
+    for (std::uint32_t i = 0; i < objects.size(); ++i) {
+        scene.add(i, {.center = {objects[i].x, 0.0f, 0.0f}, .radius = 0.1f}, objects[i].mesh, objects[i].variant,
+                  [&] { return geometry_of(objects[i].mesh); });
+    }
+    scene.finish();
+    return scene;
+}
+
+detail::GpuInstance instance_of(std::uint32_t object) {
+    return {.transform = {}, .material = object}; // so that the test can tell them apart
+}
+
+// How often each object is drawn, checking that every draw only has objects of its mesh.
+std::map<std::uint32_t, int> objects_drawn(const detail::DrawList& list, const detail::InstanceList& instances,
+                                           const std::vector<TestObject>& objects) {
+    std::map<std::uint32_t, int> drawn;
+    for (const detail::MeshDraw& draw : list.draws()) {
+        for (const std::uint32_t instance :
+             list.visible_instances().subspan(draw.first_instance, draw.instance_count)) {
+            const std::uint32_t object = instances.instances()[instance].material;
+            CHECK(objects[object].mesh == draw.geometry.first_index);
+            CHECK(objects[object].variant == draw.variant);
+            ++drawn[object];
+        }
+    }
+    return drawn;
+}
+
+} // namespace
+
+TEST_CASE("One draw per distinct mesh and variant, however many objects") {
+    std::vector<TestObject> objects;
+    for (std::uint32_t i = 0; i < 1000; ++i) {
+        objects.push_back({.x = 1.0f, .mesh = i % 5});
+    }
+    objects.push_back({.x = 1.0f, .mesh = 2, .variant = MeshVariant::Mirrored});
+    detail::SceneItems scene = make_scene(objects);
+    detail::InstanceList instances;
+    detail::DrawList list;
+    list.cull(scene.items(), k_everything);
+    list.build(scene, instances, instance_of);
+    CHECK(list.draws().size() == 6);
+    CHECK(objects_drawn(list, instances, objects).size() == objects.size());
+    CHECK(list.draws().back().variant == MeshVariant::Mirrored);
+}
+
+TEST_CASE("Random scenes: every visible object is drawn once, by few changes of buffers") {
+    std::mt19937 random{3}; // NOLINT: the same numbers every time
+    const auto pick = [&random](std::uint32_t count) { return static_cast<std::uint32_t>(random() % count); };
+    detail::InstanceList instances;
+    detail::DrawList all;
+    detail::DrawList right;
+    for (int round = 0; round < 50; ++round) { // the lists are reused, as from frame to frame
+        std::vector<TestObject> objects;
+        for (std::uint32_t i = pick(300); i > 0; --i) {
+            objects.push_back({.x = pick(2) == 0 ? 1.0f : -1.0f,
+                               .mesh = pick(20),
+                               .variant = pick(4) == 0 ? MeshVariant::Mirrored : MeshVariant::Regular});
+        }
+        detail::SceneItems scene = make_scene(objects);
+        instances.clear();
+        right.cull(scene.items(), k_right_half);
+        right.build(scene, instances, instance_of);
+        CHECK(instances.instances().size() == right.visible_instances().size()); // nothing else is sent to the GPU
+        all.cull(scene.items(), k_everything);
+        all.build(scene, instances, instance_of);
+        CHECK(instances.instances().size() == objects.size()); // each once, though two views show some
+
+        const auto drawn_right = objects_drawn(right, instances, objects);
+        CHECK(drawn_right.size() == static_cast<std::size_t>(std::ranges::count(objects, 1.0f, &TestObject::x)));
+        for (const auto& [object, count] : drawn_right) {
+            CHECK(count == 1);
+            CHECK(objects[object].x > 0.0f);
+        }
+        CHECK(objects_drawn(all, instances, objects).size() == objects.size());
+        CHECK(std::ranges::is_sorted(
+            all.draws(), {}, [](const detail::MeshDraw& draw) { return std::pair{draw.variant, draw.geometry.page}; }));
+    }
+}
+
+TEST_CASE("A scene without objects draws nothing") {
+    detail::SceneItems scene = make_scene({});
+    detail::InstanceList instances;
+    detail::DrawList list;
+    list.cull(scene.items(), k_everything);
+    list.build(scene, instances, instance_of);
+    CHECK(list.draws().empty());
+    CHECK(list.visible_instances().empty());
+}

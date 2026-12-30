@@ -1,0 +1,137 @@
+// The CPU time of a frame with many objects, on one thread:
+//   fill     the caller puts its objects into the Frame
+//   draw     Renderer::draw(): look up, cull, sort, write what the GPU reads
+//   record   the render graph turns the passes into commands
+// Build with the release preset for meaningful numbers. The median of many frames is printed.
+//
+//   bytee_render_benchmarks [--quick]   (--quick: few objects and frames, for automated runs: ctest)
+
+#include "scenes.hpp"
+
+#include <bytee/core/log.hpp>
+#include <bytee/gpu/instance_factory.hpp>
+#include <bytee/render/renderer.hpp>
+
+#include <algorithm>
+#include <chrono>
+#include <concepts>
+#include <cstdio>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace benchmarks = bytee::benchmarks;
+namespace core = bytee::core;
+namespace gpu = bytee::gpu;
+namespace render = bytee::render;
+
+namespace {
+
+constexpr gpu::Format k_format = gpu::Format::RGBA8Srgb;
+
+struct FrameTimes { // microseconds
+    double fill = 0.0;
+    double draw = 0.0;
+    double record = 0.0;
+};
+
+template <std::invocable Function_>
+double microseconds_of(Function_&& function) {
+    const auto start = std::chrono::steady_clock::now();
+    std::forward<Function_>(function)();
+    return std::chrono::duration<double, std::micro>{std::chrono::steady_clock::now() - start}.count();
+}
+
+double median(std::vector<FrameTimes> times, double FrameTimes::* part) {
+    std::ranges::nth_element(times, times.begin() + static_cast<std::ptrdiff_t>(times.size() / 2), {}, part);
+    return times[times.size() / 2].*part;
+}
+
+core::Result<FrameTimes> time_frame(gpu::Device& device, render::Renderer& renderer, gpu::graph::RenderGraph& graph,
+                                    render::Frame& frame, const benchmarks::Field& field, gpu::TextureHandle target) {
+    FrameTimes times;
+    times.fill = microseconds_of([&] {
+        frame.clear();
+        frame.sun = render::Sun{};
+        for (const render::Object& object : field.objects) {
+            frame.add(object);
+        }
+    });
+    graph.reset();
+    const gpu::graph::TextureRef target_ref = graph.import_texture(
+        "target", target, {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::ColorAttachment});
+    core::Result<void> drawn;
+    times.draw =
+        microseconds_of([&] { drawn = renderer.draw(graph, frame, {.camera = field.camera, .target = target_ref}); });
+    BYTEE_TRY(std::move(drawn));
+    core::Result<gpu::CommandList> commands = gpu::CommandList{};
+    times.record = microseconds_of([&] { commands = graph.record(); });
+    if (!commands) {
+        return std::move(commands).error();
+    }
+    BYTEE_TRY(device.submit(std::move(*commands)));
+    BYTEE_TRY(device.wait_idle()); // the GPU's time is not part of it
+    return times;
+}
+
+core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, int frames) {
+    core::Result<render::Renderer> renderer = render::create_renderer(device, {.target_format = k_format});
+    if (!renderer) {
+        return std::move(renderer).error();
+    }
+    core::Result<benchmarks::Field> field = benchmarks::make_field(renderer->assets(), desc);
+    if (!field) {
+        return std::move(field).error();
+    }
+    core::Result<gpu::Texture> target = device.create_texture({.extent = {.width = 1920, .height = 1080},
+                                                               .format = k_format,
+                                                               .usage = gpu::TextureUsage::ColorAttachment,
+                                                               .debug_name = "target"});
+    if (!target) {
+        return std::move(target).error();
+    }
+    gpu::graph::RenderGraph graph{device};
+    render::Frame frame;
+    std::vector<FrameTimes> times;
+    for (int i = 0; i < frames; ++i) {
+        core::Result<FrameTimes> time = time_frame(device, *renderer, graph, frame, *field, *target);
+        if (!time) {
+            return std::move(time).error();
+        }
+        times.push_back(*time);
+    }
+    std::printf("%8u objects, %4u meshes: fill %7.1f us, draw %7.1f us, record %6.1f us\n", desc.objects, desc.meshes,
+                median(times, &FrameTimes::fill), median(times, &FrameTimes::draw), median(times, &FrameTimes::record));
+    return {};
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    const bool quick = argc > 1 && std::string_view{argv[1]} == "--quick";
+    core::ConsoleLogSink sink;
+    core::Logger logger{sink, core::LogLevel::Warning};
+    const gpu::InstanceFactory factory{logger};
+    core::Result<gpu::Instance> instance = factory.create_instance({.app_name = "bytee_render_benchmarks"});
+    if (!instance) {
+        logger.error("{}", instance.error().message());
+        return 1;
+    }
+    core::Result<gpu::Device> device = instance->create_device({});
+    if (!device) {
+        logger.error("{}", device.error().message());
+        return 1;
+    }
+    const std::vector<benchmarks::FieldDesc> fields =
+        quick ? std::vector<benchmarks::FieldDesc>{{.objects = 1'000, .meshes = 10}}
+              : std::vector<benchmarks::FieldDesc>{{.objects = 10'000, .meshes = 100},
+                                                   {.objects = 100'000, .meshes = 100},
+                                                   {.objects = 100'000, .meshes = 5'000}};
+    for (const benchmarks::FieldDesc& desc : fields) {
+        if (const core::Result<void> result = run(*device, desc, quick ? 3 : 100); !result) {
+            logger.error("{}", result.error().message());
+            return 1;
+        }
+    }
+    return 0;
+}

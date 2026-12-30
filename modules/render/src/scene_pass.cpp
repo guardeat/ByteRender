@@ -2,6 +2,9 @@
 
 #include "gpu_types.hpp"
 
+#include <cstddef>
+#include <optional>
+
 namespace bytee::render::detail {
 
 void ScenePass::setup(gpu::graph::PassBuilder& builder) {
@@ -15,16 +18,23 @@ void ScenePass::setup(gpu::graph::PassBuilder& builder) {
 
 void ScenePass::execute(gpu::graph::PassContext& context) {
     gpu::CommandList& commands = context.commands();
-    commands.bind_pipeline(pipeline);
-    gpu::BufferHandle bound;
+    std::optional<MeshVariant> bound_variant;
+    std::optional<std::uint32_t> bound_page;
     for (const MeshDraw& draw : draws) {
-        if (draw.indices != bound) { // another page
-            bound = draw.indices;
-            commands.bind_index_buffer(draw.indices, 0, gpu::IndexType::Uint32);
-            commands.push_constants(GpuDraw{.view = view, .positions = draw.positions, .attributes = draw.attributes});
+        const MeshGeometry& geometry = draw.geometry;
+        if (bound_variant != draw.variant) {
+            bound_variant = draw.variant;
+            commands.bind_pipeline(pipelines[static_cast<std::size_t>(draw.variant)]);
+            bound_page.reset(); // push constants belong to a pipeline
         }
-        commands.draw_indexed(draw.index_count, draw.instance_count, draw.first_index,
-                              static_cast<std::int32_t>(draw.first_vertex), draw.first_instance);
+        if (bound_page != geometry.page) {
+            bound_page = geometry.page;
+            commands.bind_index_buffer(geometry.indices, 0, gpu::IndexType::Uint32);
+            commands.push_constants(
+                GpuDraw{.view = view, .positions = geometry.positions, .attributes = geometry.attributes});
+        }
+        commands.draw_indexed(geometry.index_count, draw.instance_count, geometry.first_index,
+                              static_cast<std::int32_t>(geometry.first_vertex), draw.first_instance);
     }
 }
 

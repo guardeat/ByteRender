@@ -25,6 +25,8 @@ build/debug/bin/01_shapes                                                       
 build/debug/bin/01_shapes --screenshot shapes.ppm                               # without a window
 ```
 
+Benchmarks: `build/release/bin/bytee_render_benchmarks`.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

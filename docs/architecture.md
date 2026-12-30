@@ -92,16 +92,20 @@ masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
   a thousand materials are one draw call.
 - **48 bytes per instance**: the transform as ByteMath has it (translation, rotation, scale: 40 bytes), a material index and
   a tint. No matrices are built or uploaded; the vertex shader applies the transform.
+- **An object is sent once, however many views show it.** What a view shows is a list of places among the instances, 4 bytes
+  each: another camera or a shadow cascade costs little. Objects no view shows are not sent at all.
+- Ids are looked up once per frame; every view then works on 32 bytes per object.
 - **Positions apart from everything else** (12 bytes; normal, tangent and UV: 16 more). Shadows and depth read positions only.
 - All meshes share large vertex and index buffers: nothing is rebound between draws.
-- **Culling** tests bounding spheres in one linear pass per view, on the CPU. The caller may pass a function that spreads
+- **Culling** tests bounding spheres in one linear pass per view, on the CPU. Objects that would cover less than a pixel are
+  left out too. The caller may pass a function that spreads
   loops over threads (the shape of ByteRuntime's `parallel_for`); without one, everything runs on the calling thread.
 - No allocation per frame once sizes have settled (tested).
 - Culling on the GPU needs indirect draws in ByteGPU, which Metal supports poorly through MoltenVK. It is added only if the
   benchmark shows the CPU pass to be the limit.
 
-Targets, to be confirmed or corrected by the benchmark of Step 4: 100,000 objects of 100 meshes, 10,000 of them visible, in
-under 1 ms on one CPU thread (Apple M5 Pro).
+Measured (`bytee_render_benchmarks`, one CPU thread, Apple M5 Pro): `draw()` with 100,000 objects of 100 meshes, about a tenth
+of them visible, takes 0.8 ms (target: under 1 ms); with 10,000 objects 0.08 ms. Recording the draw commands: 4 microseconds.
 
 ## 7. Looking good by default
 - Metallic-roughness materials, as in glTF. Colors in the API are linear; `srgb(0xFFC457)` converts.

@@ -3,6 +3,7 @@
 option(BYTEE_RENDER_WARNINGS_AS_ERRORS "Treat warnings as errors in ByteRender targets" ON)
 option(BYTEE_RENDER_LTO "Link-time optimization for Release builds" ${PROJECT_IS_TOP_LEVEL})
 option(BYTEE_RENDER_BUILD_SAMPLES "Build ByteRender samples (they need BytePlatform)" ${PROJECT_IS_TOP_LEVEL})
+option(BYTEE_RENDER_BUILD_BENCHMARKS "Build ByteRender benchmarks" ${PROJECT_IS_TOP_LEVEL})
 option(BYTEE_RENDER_BUILD_TESTS "Build ByteRender tests" ${PROJECT_IS_TOP_LEVEL})
 
 set(BYTEE_RENDER_SANITIZE "" CACHE STRING "Sanitizer for top-level builds: address (ASan+UBSan) or thread (TSan)")

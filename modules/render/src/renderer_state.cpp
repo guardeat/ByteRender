@@ -4,6 +4,30 @@
 
 namespace bytee::render::detail {
 
+namespace {
+
+MeshGeometry geometry_of(const Mesh& mesh, const GeometryStore& store) noexcept {
+    const GeometryStore::Page& page = store.page(mesh.geometry.page);
+    return {.page = mesh.geometry.page,
+            .indices = page.indices,
+            .positions = page.positions_address,
+            .attributes = page.attributes_address,
+            .first_index = mesh.geometry.indices.first,
+            .index_count = mesh.geometry.indices.count,
+            .first_vertex = mesh.geometry.vertices.first};
+}
+
+MeshVariant variant_of(const math::Transform& transform) noexcept {
+    const bool mirrored = transform.scale.x * transform.scale.y * transform.scale.z < 0.0f;
+    return mirrored ? MeshVariant::Mirrored : MeshVariant::Regular;
+}
+
+float aspect_of(core::Extent3D extent) noexcept {
+    return static_cast<float>(extent.width) / static_cast<float>(extent.height);
+}
+
+} // namespace
+
 RendererState::RendererState(gpu::Device& device, AssetStore& assets, Pipelines pipelines,
                              gpu::Sampler material_sampler, std::uint32_t frames_in_flight)
     : device_(device)
@@ -20,43 +44,47 @@ core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Fra
     }
     assets_.begin_draw();
     buffer_index_ = (buffer_index_ + 1) % static_cast<std::uint32_t>(buffers_.size());
+    const auto extent_of = [&graph](const View& view) { return graph.texture(view.target).desc.extent; };
     {
         const AssetStore::Reader assets{assets_};
-        collect_objects(frame, assets);
+        collect_items(frame.objects(), assets);
         BYTEE_TRY(write_materials(assets.materials()));
+
+        const auto to_instance = [&](std::uint32_t index) -> GpuInstance {
+            const Object& object = frame.objects()[index];
+            return {.transform = object.transform,
+                    .material = assets.materials().gpu_index(object.material).value_or(k_plain_material),
+                    .tint = pack_tint(object.tint)};
+        };
+        instances_.clear();
+        for (std::uint32_t i = 0; i < views.size(); ++i) {
+            const core::Extent3D extent = extent_of(views[i]);
+            pictures_[i].objects.cull(items_.items(), camera_volume(views[i].camera, aspect_of(extent), extent.height));
+            pictures_[i].objects.build(items_, instances_, to_instance);
+        }
     }
     core::Result<std::uint64_t> instances =
-        buffers_[buffer_index_].instances.write(device_, "instances", std::span{std::as_const(instances_)});
+        buffers_[buffer_index_].instances.write(device_, "instances", instances_.instances());
     if (!instances) {
         return std::move(instances).error();
     }
     for (std::uint32_t i = 0; i < views.size(); ++i) {
-        BYTEE_TRY(add_view(graph, frame, views[i], i, *instances));
+        BYTEE_TRY(write_view(frame, views[i].camera, extent_of(views[i]), i, *instances));
+        add_passes(graph, views[i], i);
     }
     return {};
 }
 
-void RendererState::collect_objects(const Frame& frame, const AssetStore::Reader& assets) {
-    instances_.clear();
-    draws_.clear();
-    for (const Object& object : frame.objects()) {
-        const Mesh* mesh = assets.mesh(object.mesh);
-        if (mesh == nullptr) {
-            continue;
+void RendererState::collect_items(std::span<const Object> objects, const AssetStore::Reader& assets) {
+    items_.begin_frame(objects.size());
+    for (std::uint32_t i = 0; i < objects.size(); ++i) {
+        const Object& object = objects[i];
+        if (const Mesh* mesh = assets.mesh(object.mesh)) {
+            items_.add(i, transform_sphere(object.transform, mesh->bounds), object.mesh.index(),
+                       variant_of(object.transform), [&] { return geometry_of(*mesh, assets.geometry()); });
         }
-        const GeometryStore::Page& page = assets.geometry().page(mesh->geometry.page);
-        draws_.push_back({.indices = page.indices,
-                          .positions = page.positions_address,
-                          .attributes = page.attributes_address,
-                          .first_index = mesh->geometry.indices.first,
-                          .index_count = mesh->geometry.indices.count,
-                          .first_vertex = mesh->geometry.vertices.first,
-                          .first_instance = static_cast<std::uint32_t>(instances_.size()),
-                          .instance_count = 1});
-        instances_.push_back({.transform = object.transform,
-                              .material = assets.materials().gpu_index(object.material).value_or(k_plain_material),
-                              .tint = pack_tint(object.tint)});
     }
+    items_.finish();
 }
 
 // Materials rarely change: each frame in flight has its copy and writes it again only then.
@@ -75,16 +103,20 @@ core::Result<void> RendererState::write_materials(const MaterialTable& materials
     return {};
 }
 
-core::Result<void> RendererState::add_view(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view,
-                                           std::uint32_t index, std::uint64_t instances) {
-    const core::Extent3D extent = graph.texture(view.target).desc.extent;
-    const float aspect = static_cast<float>(extent.width) / static_cast<float>(extent.height);
+core::Result<void> RendererState::write_view(const Frame& frame, const Camera& camera, core::Extent3D extent,
+                                             std::uint32_t index, std::uint64_t instances) {
     FrameBuffers& buffers = buffers_[buffer_index_];
+    core::Result<std::uint64_t> visible =
+        buffers.visible[index].write(device_, "visible instances", pictures_[index].objects.visible_instances());
+    if (!visible) {
+        return std::move(visible).error();
+    }
     const Sun sun = frame.sun.value_or(Sun{.intensity = 0.0f});
-    const GpuView data{.view_projection = view_projection(view.camera, aspect),
+    const GpuView data{.view_projection = view_projection(camera, aspect_of(extent)),
+                       .visible = *visible,
                        .instances = instances,
                        .materials = buffers.materials_address,
-                       .camera_position = view.camera.position,
+                       .camera_position = camera.position,
                        .material_sampler = gpu::bindless_index(material_sampler_),
                        .to_sun = math::normalize(-sun.direction),
                        .sun_light = sun.color * sun.intensity,
@@ -93,20 +125,25 @@ core::Result<void> RendererState::add_view(gpu::graph::RenderGraph& graph, const
     if (!address) {
         return std::move(address).error();
     }
-    ViewPasses& passes = view_passes_[index];
-    passes.scene.extent = extent;
-    passes.scene.background = frame.background;
-    passes.scene.pipeline = pipelines_.mesh;
-    passes.scene.view = *address;
-    passes.scene.draws = draws_;
-    graph.add_pass("scene", passes.scene);
-
-    passes.tone_map.source = passes.scene.light();
-    passes.tone_map.target = view.target;
-    passes.tone_map.pipeline = pipelines_.tone_map;
-    passes.tone_map.exposure = view.camera.exposure;
-    graph.add_pass("tone map", passes.tone_map);
+    pictures_[index].scene.view = *address;
+    pictures_[index].scene.background = frame.background;
     return {};
+}
+
+void RendererState::add_passes(gpu::graph::RenderGraph& graph, const View& view, std::uint32_t index) {
+    Picture& picture = pictures_[index];
+    picture.scene.extent = graph.texture(view.target).desc.extent;
+    for (std::uint32_t i = 0; i < k_mesh_variant_count; ++i) {
+        picture.scene.pipelines[i] = pipelines_.mesh[i];
+    }
+    picture.scene.draws = picture.objects.draws();
+    graph.add_pass("scene", picture.scene);
+
+    picture.tone_map.source = picture.scene.light();
+    picture.tone_map.target = view.target;
+    picture.tone_map.pipeline = pipelines_.tone_map;
+    picture.tone_map.exposure = view.camera.exposure;
+    graph.add_pass("tone map", picture.tone_map);
 }
 
 } // namespace bytee::render::detail

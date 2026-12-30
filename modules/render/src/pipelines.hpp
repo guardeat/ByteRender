@@ -1,13 +1,17 @@
 #pragma once
 
+#include "mesh_draw.hpp"
+
 #include <bytee/core/result.hpp>
 #include <bytee/gpu/device.hpp>
+
+#include <array>
 
 namespace bytee::render::detail {
 
 // Every pipeline there will ever be.
 struct Pipelines {
-    gpu::GraphicsPipeline mesh;
+    std::array<gpu::GraphicsPipeline, k_mesh_variant_count> mesh; // by MeshVariant
     gpu::GraphicsPipeline tone_map;
 };
 

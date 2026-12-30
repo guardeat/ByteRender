@@ -11,7 +11,7 @@ layout(location = 4) flat out vec4 out_tint;
 layout(location = 5) flat out uint out_material;
 
 void main() {
-    const Instance instance = pc.view.instances.at[gl_InstanceIndex];
+    const Instance instance = pc.view.instances.at[pc.view.visible.at[gl_InstanceIndex]];
     const VertexAttributes attributes = pc.attributes.at[gl_VertexIndex];
     // A mirrored instance turns its tangent space inside out.
     const float mirrored = sign(instance.scale.x * instance.scale.y * instance.scale.z);

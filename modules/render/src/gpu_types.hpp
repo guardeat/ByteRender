@@ -41,7 +41,8 @@ static_assert(sizeof(GpuMaterial) == 52);
 // What a picture's passes share.
 struct GpuView {
     math::Mat4 view_projection;
-    std::uint64_t instances = 0; // device addresses
+    std::uint64_t visible = 0; // device addresses
+    std::uint64_t instances = 0;
     std::uint64_t materials = 0;
     math::Vec3 camera_position;
     std::uint32_t material_sampler = 0; // bindless index
