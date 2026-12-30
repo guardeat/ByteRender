@@ -1,0 +1,34 @@
+# Verified with clang-format 23.
+---
+Language: Cpp
+BasedOnStyle: LLVM
+Standard: c++20 # closest clang-format setting for C++23 code
+ColumnLimit: 120
+IndentWidth: 4
+AccessModifierOffset: -4
+NamespaceIndentation: None
+FixNamespaceComments: true
+PointerAlignment: Left
+ReferenceAlignment: Left
+IndentPPDirectives: BeforeHash
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: true
+AlwaysBreakTemplateDeclarations: Yes
+BreakConstructorInitializers: BeforeComma
+PackConstructorInitializers: Never
+RequiresClausePosition: OwnLine
+IndentRequiresClause: true
+EmptyLineBeforeAccessModifier: LogicalBlock
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^"'                                   # test-local headers
+    Priority: 1
+  - Regex: '^<bytee/'                              # ByteEngine headers
+    Priority: 2
+  - Regex: '^<(doctest)'                           # third-party
+    Priority: 3
+  - Regex: '^<'                                   # standard library / system
+    Priority: 4
