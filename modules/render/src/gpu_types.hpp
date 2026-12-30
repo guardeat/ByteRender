@@ -62,17 +62,28 @@ inline constexpr std::uint32_t k_frame_instances = 0; // the first list
     return (list << k_instance_index_bits) | index;
 }
 
-// What a picture's passes share.
+struct GpuCascade { // see Cascade
+    math::Mat4 world_to_shadow;
+    float blend_start = 0.0f;
+    float end = 0.0f;
+    float texel_size = 0.0f;
+};
+static_assert(sizeof(GpuCascade) == 76);
+
+// What the shaders know about a picture. For a shadow map, only how to place what it shows.
 struct GpuView {
     math::Mat4 view_projection;
     std::uint64_t visible = 0; // device addresses
     std::uint64_t instance_lists = 0;
     std::uint64_t materials = 0;
+    std::uint64_t cascades = 0; // GpuCascade
     math::Vec3 camera_position;
     std::uint32_t material_sampler = 0; // bindless index
     math::Vec3 to_sun;
     math::Vec3 sun_light;
     math::Vec3 environment;
+    std::uint32_t cascade_count = 0; // 0: the sun casts no shadows
+    std::uint32_t shadow_sampler = 0;
     std::uint32_t padding = 0;
 };
 
@@ -80,6 +91,8 @@ struct GpuDraw { // push constants
     std::uint64_t view = 0;
     std::uint64_t positions = 0;
     std::uint64_t attributes = 0;
+    std::uint32_t shadow_map = 0; // bindless index
+    std::uint32_t padding = 0;
 };
 
 [[nodiscard]] std::uint32_t pack_direction(math::Vec3 direction) noexcept; // unit length

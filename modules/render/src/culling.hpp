@@ -26,11 +26,17 @@ struct CullVolume {
     Edge sides;
     Edge top_and_bottom;
     float near_depth = 0.0f;
-    // Spheres with a smaller radius cover less than a pixel.
+    // Spheres with a smaller radius cover less than a pixel. The sum of both parts.
+    float min_radius = 0.0f;
     float min_radius_per_depth = 0.0f;
 };
 
 [[nodiscard]] CullVolume camera_volume(const Camera& camera, float aspect, std::uint32_t height_in_pixels) noexcept;
+
+// `a && b` without a branch: those the processor cannot foresee cost more than the tests themselves.
+[[nodiscard]] constexpr bool both(bool a, bool b) noexcept {
+    return (static_cast<unsigned>(a) & static_cast<unsigned>(b)) != 0;
+}
 
 // How a sphere lies in a volume. Every test is false for numbers that are not finite.
 struct SphereTest {
@@ -38,7 +44,7 @@ struct SphereTest {
     bool in_view = false; // between the sides, in front or behind
     bool large_enough = false;
 
-    [[nodiscard]] constexpr bool visible() const noexcept { return in_front && in_view && large_enough; }
+    [[nodiscard]] constexpr bool visible() const noexcept { return both(both(in_front, in_view), large_enough); }
 };
 
 // A sphere may count as in view although it only comes close, never the other way around.
@@ -51,8 +57,8 @@ struct SphereTest {
         return edge.scale * distance - edge.slope * depth <= edge.offset + sphere.radius;
     };
     return {.in_front = depth + sphere.radius >= volume.near_depth,
-            .in_view = within(volume.sides, across) && within(volume.top_and_bottom, above),
-            .large_enough = sphere.radius >= depth * volume.min_radius_per_depth};
+            .in_view = both(within(volume.sides, across), within(volume.top_and_bottom, above)),
+            .large_enough = sphere.radius >= volume.min_radius + depth * volume.min_radius_per_depth};
 }
 
 } // namespace bytee::render::detail

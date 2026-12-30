@@ -20,24 +20,24 @@ MeshGeometry geometry_of(const Mesh& mesh, const GeometryStore& store) noexcept 
 }
 
 // Not whether it is large enough: that is for single objects.
-bool any_shows(std::span<const CullVolume> views, const Sphere& bounds) noexcept {
-    return std::ranges::any_of(views, [&bounds](const CullVolume& view) {
-        const SphereTest test = test_sphere(view, bounds);
+bool any_shows(std::span<const CullVolume> volumes, const Sphere& bounds) noexcept {
+    return std::ranges::any_of(volumes, [&bounds](const CullVolume& volume) {
+        const SphereTest test = test_sphere(volume, bounds);
         return test.in_front && test.in_view;
     });
 }
 
 } // namespace
 
-void VisibleScene::find(const Frame& frame, std::span<const CullVolume> views, const AssetStore::Reader& assets,
+void VisibleScene::find(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
                         std::vector<Problem>& problems) {
     items_.begin_frame(frame.objects().size() + frame.skinned_objects().size());
     instance_lists_.assign(1, 0);
     collect_objects(frame.objects(), assets, problems);
-    collect_skinned_objects(frame, views, assets, problems);
+    collect_skinned_objects(frame, volumes, assets, problems);
     for (const StaticGroupId id : frame.static_groups()) {
         if (const StaticGroup* group = assets.static_group(id)) {
-            collect_static_group(*group, views, assets, problems);
+            collect_static_group(*group, volumes, assets, problems);
         } else {
             count_problem(problems, ProblemKind::UnknownStaticGroup, 0);
         }
@@ -55,9 +55,9 @@ void VisibleScene::find(const Frame& frame, std::span<const CullVolume> views, c
         return to_instance(object, slot);
     };
     instances_.clear();
-    draw_lists_.resize(std::max(draw_lists_.size(), views.size()));
-    for (std::size_t i = 0; i < views.size(); ++i) {
-        draw_lists_[i].cull(items_.items(), views[i]);
+    draw_lists_.resize(std::max(draw_lists_.size(), volumes.size()));
+    for (std::size_t i = 0; i < volumes.size(); ++i) {
+        draw_lists_[i].cull(items_.items(), volumes[i]);
         draw_lists_[i].build(items_, instances_, instance_at);
     }
 }
@@ -82,7 +82,7 @@ void VisibleScene::collect_objects(std::span<const Object> objects, const AssetS
 }
 
 // Characters nobody sees are not skinned. The others get vertices of their own, so each is drawn by itself.
-void VisibleScene::collect_skinned_objects(const Frame& frame, std::span<const CullVolume> views,
+void VisibleScene::collect_skinned_objects(const Frame& frame, std::span<const CullVolume> volumes,
                                            const AssetStore::Reader& assets, std::vector<Problem>& problems) {
     skin_jobs_.clear();
     joints_.clear();
@@ -106,7 +106,7 @@ void VisibleScene::collect_skinned_objects(const Frame& frame, std::span<const C
             count_problem(problems, ProblemKind::InvalidTransform, object.tag);
             continue;
         }
-        if (!any_shows(views, bounds)) {
+        if (!any_shows(volumes, bounds)) {
             continue;
         }
         MeshGeometry geometry = geometry_of(*mesh, assets.geometry());
@@ -129,13 +129,13 @@ void VisibleScene::collect_skinned_objects(const Frame& frame, std::span<const C
     }
 }
 
-// Whole regions first: the views' own culling then only sees objects near what they show.
-void VisibleScene::collect_static_group(const StaticGroup& group, std::span<const CullVolume> views,
+// Whole regions first: what follows then only sees objects near what is shown.
+void VisibleScene::collect_static_group(const StaticGroup& group, std::span<const CullVolume> volumes,
                                         const AssetStore::Reader& assets, std::vector<Problem>& problems) {
     const auto list = static_cast<std::uint32_t>(instance_lists_.size());
     instance_lists_.push_back(group.instances_address);
     for (const StaticRegion& region : group.regions) {
-        if (!any_shows(views, region.bounds)) {
+        if (!any_shows(volumes, region.bounds)) {
             continue;
         }
         for (std::uint32_t i = region.items.first; i < region.items.first + region.items.count; ++i) {

@@ -11,6 +11,8 @@ struct ViewReport {
     std::uint32_t objects = 0; // that were drawn; one hidden behind others counts
     std::uint32_t draw_calls = 0;
     std::uint64_t triangles = 0;
+    std::uint32_t shadow_draw_calls = 0; // into its shadow maps
+    std::uint64_t shadow_triangles = 0;
 };
 
 enum class ProblemKind : std::uint8_t {

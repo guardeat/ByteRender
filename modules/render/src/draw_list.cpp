@@ -1,5 +1,8 @@
 #include "draw_list.hpp"
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <utility>
 
 namespace bytee::render::detail {
@@ -9,11 +12,20 @@ void DrawList::cull(std::span<const SceneItem> items, const CullVolume& volume) 
         visible_items_.resize(items.size());
         visible_instances_.resize(items.size());
     }
-    // Always writes and only sometimes keeps: there is nothing for the processor to guess.
+    // Tests a block at a time, which the compiler turns into tests of several items at once. Then always writes and
+    // only sometimes keeps: there is nothing for the processor to guess.
+    constexpr std::size_t k_block_size = 64;
+    std::array<std::uint32_t, k_block_size> visible{};
     std::uint32_t count = 0;
-    for (std::uint32_t index = 0; index < items.size(); ++index) {
-        visible_items_[count] = index;
-        count += test_sphere(volume, items[index].bounds).visible() ? 1u : 0u;
+    for (std::size_t first = 0; first < items.size(); first += k_block_size) {
+        const std::span<const SceneItem> block = items.subspan(first, std::min(k_block_size, items.size() - first));
+        for (std::size_t i = 0; i < block.size(); ++i) {
+            visible[i] = test_sphere(volume, block[i].bounds).visible() ? 1u : 0u;
+        }
+        for (std::size_t i = 0; i < block.size(); ++i) {
+            visible_items_[count] = static_cast<std::uint32_t>(first + i);
+            count += visible[i];
+        }
     }
     visible_count_ = count;
 }

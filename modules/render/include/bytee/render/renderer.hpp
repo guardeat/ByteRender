@@ -27,6 +27,9 @@ struct RendererDesc {
     std::uint32_t frames_in_flight = 2;
     // Per pixel, for smooth edges: 1 (jagged), 2, 4 or 8. 4 works on every GPU; others may give NotSupported.
     std::uint32_t sample_count = 4;
+    // Texels per side of each of the four shadow maps a view has where the sun shines: 64 to 8192. Twice as many make
+    // shadows twice as sharp, for four times the memory (at 2048: 64 MB per view).
+    std::uint32_t shadow_resolution = 2048;
     AssetLimits limits;
 };
 

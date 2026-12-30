@@ -24,6 +24,14 @@ struct Material {
     uint emissive_texture;
 };
 
+struct Cascade {
+    mat4 world_to_shadow;
+    float blend_start; // distances along the view direction
+    float end;
+    float texel_size; // world units
+};
+
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cascades { Cascade at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Instances { Instance at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Indices { uint at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer InstanceLists { Instances at[]; };
@@ -34,17 +42,21 @@ layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Vie
     Indices visible;             // what this view shows: list (12 bits) and place in it (20 bits)
     InstanceLists instance_lists; // the frame's own, then one per static group
     Materials materials;
+    Cascades cascades;
     vec3 camera_position;
     uint material_sampler;
     vec3 to_sun;
     vec3 sun_light;   // color times intensity
     vec3 environment; // light from all around
+    uint cascade_count; // 0: the sun casts no shadows
+    uint shadow_sampler;
 };
 
 layout(push_constant, scalar) uniform PushConstants {
     View view;
     Positions positions;
     Attributes attributes;
+    uint shadow_map;
 } pc;
 
 Instance visible_instance(uint place) {

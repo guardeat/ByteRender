@@ -1,15 +1,16 @@
 #pragma once
 
 #include "asset_store.hpp"
+#include "cascades.hpp"
 #include "culling.hpp"
-#include "gpu_types.hpp"
+#include "frame_buffers.hpp"
 #include "line_pass.hpp"
 #include "pipelines.hpp"
 #include "scene_pass.hpp"
+#include "shadow_pass.hpp"
 #include "skin_pass.hpp"
 #include "skinned_vertices.hpp"
 #include "tone_map_pass.hpp"
-#include "upload_buffer.hpp"
 #include "visible_scene.hpp"
 
 #include <bytee/render/renderer.hpp>
@@ -25,55 +26,50 @@ namespace bytee::render::detail {
 // What is behind Renderer.
 class RendererState {
 private:
-    // What the CPU writes for one frame in flight.
-    struct FrameBuffers {
-        UploadBuffer instances;
-        UploadBuffer instance_lists;
-        UploadBuffer materials;
-        std::uint64_t materials_version = 0; // of what `materials` holds
-        std::uint64_t materials_address = 0;
-        UploadBuffer joints;
-        UploadBuffer lines;
-        std::array<UploadBuffer, k_max_views> visible;
-        std::array<UploadBuffer, k_max_views> views;
+    // One view of the frame being drawn, and the passes that make its picture.
+    struct Picture {
+        View view;
+        core::Extent3D extent;
+        float aspect = 1.0f;
+        std::optional<std::array<Cascade, k_cascade_count>> cascades; // none: the sun casts no shadows
+        std::uint32_t first_cascade = 0;                              // among gpu_cascades_
+        std::uint32_t first_cascade_volume = 0;                       // among volumes_, after those of the pictures
+        std::array<ShadowPass, k_cascade_count> shadow_passes;
+        ScenePass scene_pass;
+        ToneMapPass tone_map_pass;
+        LinePass line_pass;
     };
 
-    // Where this frame's data is, for the GPU.
+    // Where the frame's data is, for the GPU.
     struct FrameAddresses {
-        std::uint64_t instance_lists = 0;
         std::uint64_t materials = 0;
+        std::uint64_t instance_lists = 0;
+        std::uint64_t cascades = 0;
         std::uint64_t lines = 0;
-    };
-
-    // The passes that make one picture.
-    struct PicturePasses {
-        ScenePass scene;
-        ToneMapPass tone_map;
-        LinePass lines;
     };
 
     gpu::Device& device_;
     AssetStore& assets_;
     Pipelines pipelines_;
-    gpu::Sampler material_sampler_;
-    std::vector<FrameBuffers> buffers_;
-    std::uint32_t buffer_index_ = 0;
+    Samplers samplers_;
     std::uint32_t sample_count_;
+    std::uint32_t shadow_resolution_;
+    std::vector<FrameBuffers> buffers_; // one per frame in flight
+    std::uint32_t buffer_index_ = 0;
     SkinnedVertices skinned_vertices_;
 
-    // Of the frame being drawn.
+    // Of the frame being drawn. The graph refers to the passes until it has executed.
     VisibleScene scene_;
-    std::vector<CullVolume> volumes_;
+    std::array<Picture, k_max_views> pictures_;
+    std::vector<CullVolume> volumes_; // what each picture shows, then what each cascade does
+    std::vector<GpuCascade> gpu_cascades_;
     std::optional<gpu::graph::BufferRef> skinned_buffer_; // none: nothing is skinned
+    SkinPass skin_pass_;
     Report report_;
 
-    // The graph refers to them until it has executed.
-    SkinPass skin_pass_;
-    std::array<PicturePasses, k_max_views> pictures_;
-
 public:
-    RendererState(gpu::Device& device, AssetStore& assets, Pipelines pipelines, gpu::Sampler material_sampler,
-                  std::uint32_t frames_in_flight, std::uint32_t sample_count);
+    RendererState(gpu::Device& device, AssetStore& assets, Pipelines pipelines, Samplers samplers,
+                  const RendererDesc& desc);
 
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
                                           std::span<const View> views);
@@ -82,11 +78,20 @@ public:
 private:
     [[nodiscard]] FrameBuffers& buffers() noexcept { return buffers_[buffer_index_]; }
 
-    [[nodiscard]] core::Result<std::uint64_t> write_materials(const MaterialTable& materials);
-    [[nodiscard]] core::Result<std::uint64_t> write_instances();
+    void set_up_pictures(const gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views);
+    [[nodiscard]] core::Result<FrameAddresses> find_and_upload(const Frame& frame);
     [[nodiscard]] core::Result<void> add_skin_pass(gpu::graph::RenderGraph& graph);
-    [[nodiscard]] core::Result<void> add_picture(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view,
-                                                 std::uint32_t index, const FrameAddresses& addresses);
+    [[nodiscard]] core::Result<void> add_shadow_passes(gpu::graph::RenderGraph& graph, Picture& picture,
+                                                       const FrameAddresses& addresses);
+    [[nodiscard]] core::Result<void> add_scene_pass(gpu::graph::RenderGraph& graph, const Frame& frame,
+                                                    Picture& picture, std::uint32_t index,
+                                                    const FrameAddresses& addresses);
+    void add_finishing_passes(gpu::graph::RenderGraph& graph, const Frame& frame, Picture& picture,
+                              const FrameAddresses& addresses);
+    void report_views(std::span<const Picture> pictures);
+
+    [[nodiscard]] MeshCommands commands_for(const DrawList& objects, const MeshPipelines& pipelines,
+                                            std::uint64_t view) const noexcept;
 };
 
 } // namespace bytee::render::detail

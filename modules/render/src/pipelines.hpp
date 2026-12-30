@@ -10,9 +10,12 @@
 
 namespace bytee::render::detail {
 
+using MeshPipelines = std::array<gpu::GraphicsPipeline, k_mesh_variant_count>; // by MeshVariant
+
 // Every pipeline there will ever be.
 struct Pipelines {
-    std::array<gpu::GraphicsPipeline, k_mesh_variant_count> mesh; // by MeshVariant
+    MeshPipelines mesh;
+    MeshPipelines shadow;
     gpu::GraphicsPipeline tone_map;
     gpu::GraphicsPipeline lines;
     gpu::ComputePipeline skin;
@@ -20,6 +23,12 @@ struct Pipelines {
 
 [[nodiscard]] core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target_format,
                                                        std::uint32_t sample_count);
-[[nodiscard]] core::Result<gpu::Sampler> create_material_sampler(gpu::Device& device);
+
+struct Samplers {
+    gpu::Sampler material;
+    gpu::Sampler shadow; // compares depths
+};
+
+[[nodiscard]] core::Result<Samplers> create_samplers(gpu::Device& device);
 
 } // namespace bytee::render::detail

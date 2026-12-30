@@ -1,16 +1,13 @@
 #pragma once
 
-#include "mesh_draw.hpp"
+#include "mesh_recorder.hpp"
 
 #include <bytee/gpu/format.hpp>
 #include <bytee/gpu/graph/render_graph.hpp>
-#include <bytee/gpu/handles.hpp>
 #include <bytee/math/vec.hpp>
 
-#include <array>
 #include <cstdint>
 #include <optional>
-#include <span>
 
 namespace bytee::render::detail {
 
@@ -27,11 +24,9 @@ public:
     core::Extent3D extent;
     std::uint32_t sample_count = 1;
     math::Vec3 background;
-    std::array<gpu::GraphicsPipelineHandle, k_mesh_variant_count> pipelines;
-    std::uint64_t view = 0; // device address
-    std::span<const MeshDraw> draws;
+    MeshCommands meshes;
     std::optional<gpu::graph::BufferRef> skinned_buffer; // none: nothing is skinned
-    VertexSource skinned_vertices;
+    std::optional<gpu::graph::TextureRef> shadow_map;    // none: the sun casts no shadows
 
     void setup(gpu::graph::PassBuilder& builder);
     void execute(gpu::graph::PassContext& context);

@@ -102,22 +102,26 @@ masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
 - **Positions apart from everything else** (12 bytes; normal, tangent and UV: 16 more). Shadows and depth read positions only.
 - All meshes share large vertex and index buffers: nothing is rebound between draws.
 - **Culling** tests bounding spheres in one linear pass per view, on the CPU. Objects that would cover less than a pixel are
-  left out too. The caller may pass a function that spreads
-  loops over threads (the shape of ByteRuntime's `parallel_for`); without one, everything runs on the calling thread.
+  left out too, as are those whose shadow would be smaller than a texel. The tests have no branches and run on several
+  objects at once. The caller may pass a function that spreads loops over threads (the shape of ByteRuntime's
+  `parallel_for`); without one, everything runs on the calling thread.
 - No allocation per frame once sizes have settled (tested).
 - Culling on the GPU needs indirect draws in ByteGPU, which Metal supports poorly through MoltenVK. It is added only if the
   benchmark shows the CPU pass to be the limit.
 
 Measured (`bytee_render_benchmarks`, one CPU thread, Apple M5 Pro): `draw()` with 100,000 objects of 100 meshes, about a tenth
-of them visible, takes 0.65 to 0.85 ms (target: under 1 ms), and filling the frame 0.17 ms. The same objects as a static group: 0.08 ms
-together; a million static objects: 0.75 ms. Recording the draw commands: 3 microseconds.
+of them visible, takes 0.9 ms with the sun's four shadow maps (target: about 1 ms), and filling the frame 0.2 ms. The same
+objects as a static group: 0.25 ms together; a million static objects: 2.1 ms. Recording the draw commands: 9 microseconds.
 
 ## 7. Looking good by default
 - Metallic-roughness materials, as in glTF. Colors in the API are linear; `srgb(0xFFC457)` converts.
 - **The sky lights the world**: it is computed from the sun's direction, and the ambient light is computed from the sky. Move
   the sun and sky, ambient light and shadows follow. A cube texture can take its place.
 - Light intensity 1 means: a white surface facing the light appears white. No lumen or lux to look up.
-- Sun shadows in 4 cascades (from ByteGPU's `06_shadows` sample). Spot light shadows later.
+- **The sun casts shadows without being asked**, as far as `Sun::shadow_distance` (0: none). Four shadow maps per view, each
+  for a slice of what the camera sees, the nearest the sharpest, fading into each other. Each covers a sphere around its
+  slice and moves in whole texels, so shadow edges do not crawl when the camera moves. What is out of the picture still
+  throws its shadow into it. Spot light shadows later.
 - Where there is no sky, the background color takes its place: it is seen, and it is the ambient light.
 - HDR inside, tone mapped at the end: colors up to 0.8 come out unchanged, brighter ones approach white. Exposure is one
   number of the camera.
