@@ -2,6 +2,7 @@
 #ifndef BYTEE_RENDER_SCENE_GLSL
 #define BYTEE_RENDER_SCENE_GLSL
 
+#include "sky_types.glsl"
 #include "vertex_types.glsl"
 
 struct Instance {
@@ -43,11 +44,10 @@ layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Vie
     InstanceLists instance_lists; // the frame's own, then one per static group
     Materials materials;
     Cascades cascades;
+    SkyData sky;
+    SkyLightData sky_light;
     vec3 camera_position;
     uint material_sampler;
-    vec3 to_sun;
-    vec3 sun_light;   // color times intensity
-    vec3 environment; // light from all around
     uint cascade_count; // 0: the sun casts no shadows
     uint shadow_sampler;
 };

@@ -2,8 +2,9 @@
 
 // Through one cascade: a 3x3 tent of filtered comparisons, about two texels to each side.
 float light_through(Cascade cascade, uint layer, vec3 position, vec3 normal) {
+    const vec3 to_sun = pc.view.sky.sky.to_sun;
     // Step off the surface, more at grazing angles, so it does not shadow itself.
-    const float n_dot_l = dot(normal, pc.view.to_sun);
+    const float n_dot_l = dot(normal, to_sun);
     const vec3 shadow =
         (cascade.world_to_shadow * vec4(position + normal * cascade.texel_size * (2.0 - n_dot_l), 1.0)).xyz;
     const vec2 uv = vec2(shadow.x * 0.5 + 0.5, 0.5 - shadow.y * 0.5); // clip space is Y-up, uv is Y-down

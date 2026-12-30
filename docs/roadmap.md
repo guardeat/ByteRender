@@ -19,7 +19,7 @@ commit. Features are validated by headless image tests first.
   (own commit there).
 - [x] **Step 8 — Anti-aliasing.** MSAA in ByteGPU (own commit there), then here.
 - [x] **Step 9 — Sun shadows.** Four stable cascades.
-- [ ] **Step 10 — Sky and ambient light.** Both from the sun's direction, or from a cube texture.
+- [x] **Step 10 — Sky and ambient light.** Both from the sun's direction, or from a panorama.
 - [ ] **Step 11 — Many lights.** Point and spot lights in cells; GPU timestamps in ByteGPU (own commit there) to measure.
 - [ ] **Step 12 — Masked and transparent materials.**
 

@@ -19,6 +19,7 @@ enum class ProblemKind : std::uint8_t {
     UnknownMesh,        // no mesh, or a removed one: the object is not drawn
     UnknownMaterial,    // a removed material: the object is plain grey
     UnknownStaticGroup, // a removed group: nothing of it is drawn
+    UnknownSkyTexture,  // a removed texture: the sky is computed
     InvalidTransform,   // not a number, or infinite, also of a joint: the object is not drawn
     WrongJointCount,    // posed, but its mesh has no skin or one of more joints: the object is not drawn
 };
@@ -26,7 +27,7 @@ enum class ProblemKind : std::uint8_t {
 struct Problem {
     ProblemKind kind = ProblemKind::UnknownMesh;
     std::uint32_t count = 0;
-    std::uint64_t first_tag = 0; // of the first object that has it; 0 for static groups
+    std::uint64_t first_tag = 0; // of the first object that has it; 0 for static groups and skies
 };
 
 // What the last draw() consisted of, and what was wrong with its frame.

@@ -35,6 +35,7 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
         const std::size_t filling = allocations_of([&] {
             frame.clear();
             frame.sun = render::Sun{};
+            frame.sky = render::Sky{};
             frame.add(group);
             frame.add({.mesh = skinned, .transform = {.translation = {0.0f, 0.0f, -5.0f}}}, pose);
             frame.add_line({}, {0.0f, 0.0f, -5.0f}, {1.0f, 1.0f, 1.0f, 1.0f});

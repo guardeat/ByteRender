@@ -95,7 +95,7 @@ public:
 
     render::Camera update(float seconds, const platform::Input& input, render::Frame& frame) override {
         time_ += seconds;
-        frame.background = render::srgb(0x9CC3D8);
+        frame.sky = render::Sky{};
         frame.sun = render::Sun{.intensity = 0.9f};
         frame.add({.mesh = ground_, .material = sand_});
         const bool show_joints = input.keyboard.down(platform::Key::Space);

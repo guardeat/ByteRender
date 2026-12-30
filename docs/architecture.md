@@ -115,14 +115,18 @@ objects as a static group: 0.25 ms together; a million static objects: 2.1 ms. R
 
 ## 7. Looking good by default
 - Metallic-roughness materials, as in glTF. Colors in the API are linear; `srgb(0xFFC457)` converts.
-- **The sky lights the world**: it is computed from the sun's direction, and the ambient light is computed from the sky. Move
-  the sun and sky, ambient light and shadows follow. A cube texture can take its place.
+- **The sky lights the world** (`frame.sky = Sky{}`): it is computed from the sun, and the ambient light is measured from the
+  sky, once per frame on the GPU. Move the sun, and sky, ambient light, reflections and shadows follow; the sunlight itself
+  passes through the same air, reddens towards evening and ends at the horizon. The sky is one function in one shader file:
+  what is seen, what is mirrored and what lights the world cannot disagree.
+- An HDR panorama can take the computed sky's place (`Assets::add_sky_texture`). It is turned into a cube texture, and its
+  ambient light is measured by the same shader.
 - Light intensity 1 means: a white surface facing the light appears white. No lumen or lux to look up.
 - **The sun casts shadows without being asked**, as far as `Sun::shadow_distance` (0: none). Four shadow maps per view, each
   for a slice of what the camera sees, the nearest the sharpest, fading into each other. Each covers a sphere around its
   slice and moves in whole texels, so shadow edges do not crawl when the camera moves. What is out of the picture still
   throws its shadow into it. Spot light shadows later.
-- Where there is no sky, the background color takes its place: it is seen, and it is the ambient light.
+- Without a sky, the background color takes its place: it is seen, and it is the ambient light.
 - HDR inside, tone mapped at the end: colors up to 0.8 come out unchanged, brighter ones approach white. Exposure is one
   number of the camera.
 - Tangents (for normal maps) are computed when a mesh does not bring any.

@@ -1,0 +1,88 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#include "bytee/bindless.glsl"
+#include "sky.glsl"
+
+// Measures the light that comes from the sky, whatever kind of sky it is. The directions are the centers of a grid on each
+// side of a cube, shared among the invocations.
+
+const uint k_grid = 16;
+const uint k_directions = 6 * k_grid * k_grid;
+const uint k_invocations = 64;
+
+layout(local_size_x = k_invocations) in;
+
+layout(push_constant, scalar) uniform PushConstants {
+    SkyData sky;
+    SkyLightData result;
+} pc;
+
+const uint k_moments = 10; // average, linear, squares
+shared vec3 shared_moments[k_invocations][k_moments];
+shared float shared_weights[k_invocations];
+
+vec3 cube_direction(uint index) { // not normalized: one coordinate is 1 or -1
+    const uint side = index / (k_grid * k_grid);
+    const uvec2 cell = uvec2(index % k_grid, (index / k_grid) % k_grid);
+    const vec2 place = (vec2(cell) + 0.5) / float(k_grid) * 2.0 - 1.0;
+    const uint axis = side / 2;
+    vec3 direction;
+    direction[axis] = (side & 1u) == 0u ? 1.0 : -1.0;
+    direction[(axis + 1) % 3] = place.x;
+    direction[(axis + 2) % 3] = place.y;
+    return direction;
+}
+
+float blur_of_grid(Sky sky) { // a direction stands for all of its cell
+    if (sky.kind != k_sky_texture) {
+        return 0.0;
+    }
+    const float size = float(textureSize(bytee_textures_cube[sky.texture_index], 0).x);
+    return clamp(log2(size / float(k_grid)) / max(log2(size), 1.0), 0.0, 1.0);
+}
+
+void main() {
+    const Sky sky = pc.sky.sky;
+    const uint self = gl_LocalInvocationIndex;
+    const float blur = blur_of_grid(sky);
+    vec3 moments[k_moments];
+    for (uint m = 0; m < k_moments; ++m) {
+        moments[m] = vec3(0.0);
+    }
+    float weights = 0.0;
+    for (uint i = self; i < k_directions; i += k_invocations) {
+        const vec3 on_cube = cube_direction(i);
+        const vec3 d = normalize(on_cube);
+        const float weight = pow(dot(on_cube, on_cube), -1.5); // how large the cell looks from the center
+        const vec3 light = sky_color(sky, d, blur) * weight;
+        moments[0] += light;
+        for (uint axis = 0; axis < 3; ++axis) {
+            moments[1 + axis] += light * d[axis];
+            moments[4 + axis] += light * d[axis] * d[axis];
+            moments[7 + axis] += light * d[axis] * d[(axis + 1) % 3];
+        }
+        weights += weight;
+    }
+    shared_moments[self] = moments;
+    shared_weights[self] = weights;
+    barrier();
+    if (self != 0) {
+        return;
+    }
+    for (uint i = 1; i < k_invocations; ++i) {
+        for (uint m = 0; m < k_moments; ++m) {
+            moments[m] += shared_moments[i][m];
+        }
+        weights += shared_weights[i];
+    }
+    SkyLight result;
+    result.sun_light = arriving_sun_light(sky);
+    result.average = moments[0] / weights;
+    for (uint axis = 0; axis < 3; ++axis) {
+        result.linear[axis] = moments[1 + axis] / weights;
+    }
+    for (uint i = 0; i < 6; ++i) {
+        result.squares[i] = moments[4 + i] / weights;
+    }
+    pc.result.light = result;
+}

@@ -10,6 +10,7 @@ void Frame::clear() noexcept {
     joints_.clear();
     line_vertices_.clear();
     sun.reset();
+    sky.reset();
     background = Frame{}.background;
 }
 

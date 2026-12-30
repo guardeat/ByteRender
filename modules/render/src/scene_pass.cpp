@@ -3,6 +3,7 @@
 namespace bytee::render::detail {
 
 void ScenePass::setup(gpu::graph::PassBuilder& builder) {
+    builder.read(sky_light, gpu::ResourceState::ShaderRead);
     if (skinned_buffer) {
         builder.read(*skinned_buffer, gpu::ResourceState::ShaderRead);
     }
@@ -20,6 +21,11 @@ void ScenePass::setup(gpu::graph::PassBuilder& builder) {
 
 void ScenePass::execute(gpu::graph::PassContext& context) {
     record_meshes(context.commands(), meshes, shadow_map ? gpu::bindless_index(context.texture(*shadow_map)) : 0);
+    if (sky) { // last: most of it is hidden
+        context.commands().bind_pipeline(sky->pipeline);
+        context.commands().push_constants(sky->draw);
+        context.commands().draw(3);
+    }
 }
 
 } // namespace bytee::render::detail

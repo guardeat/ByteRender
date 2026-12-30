@@ -70,6 +70,22 @@ struct GpuCascade { // see Cascade
 };
 static_assert(sizeof(GpuCascade) == 76);
 
+enum class SkyKind : std::uint32_t { Plain, Air, Texture }; // k_sky_... in the shaders
+
+struct GpuSky { // shaders/sky_types.glsl
+    math::Vec3 color;
+    float intensity = 1.0f;
+    math::Vec3 to_sun;
+    float haze = 0.0f;
+    math::Vec3 sun_light;
+    SkyKind kind = SkyKind::Plain;
+    std::uint32_t texture = 0; // bindless indices
+    std::uint32_t sampler = 0;
+};
+static_assert(sizeof(GpuSky) == 56);
+
+inline constexpr std::uint64_t k_sky_light_size = 11 * sizeof(math::Vec3); // SkyLight, which only the GPU knows
+
 // What the shaders know about a picture. For a shadow map, only how to place what it shows.
 struct GpuView {
     math::Mat4 view_projection;
@@ -77,14 +93,12 @@ struct GpuView {
     std::uint64_t instance_lists = 0;
     std::uint64_t materials = 0;
     std::uint64_t cascades = 0; // GpuCascade
+    std::uint64_t sky = 0;      // GpuSky
+    std::uint64_t sky_light = 0;
     math::Vec3 camera_position;
     std::uint32_t material_sampler = 0; // bindless index
-    math::Vec3 to_sun;
-    math::Vec3 sun_light;
-    math::Vec3 environment;
-    std::uint32_t cascade_count = 0; // 0: the sun casts no shadows
+    std::uint32_t cascade_count = 0;    // 0: the sun casts no shadows
     std::uint32_t shadow_sampler = 0;
-    std::uint32_t padding = 0;
 };
 
 struct GpuDraw { // push constants

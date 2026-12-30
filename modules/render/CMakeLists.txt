@@ -9,6 +9,7 @@ add_library(bytee_render STATIC
     src/culling.cpp
     src/draw_list.cpp
     src/explain.cpp
+    src/fixed_resources.cpp
     src/frame.cpp
     src/frame_buffers.cpp
     src/geometry_store.cpp
@@ -17,6 +18,7 @@ add_library(bytee_render STATIC
     src/material_table.cpp
     src/mesh_data.cpp
     src/mesh_recorder.cpp
+    src/picture.cpp
     src/pipelines.cpp
     src/range_allocator.cpp
     src/renderer.cpp
@@ -28,6 +30,8 @@ add_library(bytee_render STATIC
     src/skin_pass.cpp
     src/skinned_vertices.cpp
     src/skinning.cpp
+    src/sky_cube.cpp
+    src/sky_light_pass.cpp
     src/static_group.cpp
     src/shapes.cpp
     src/texture_upload.cpp
@@ -41,6 +45,6 @@ target_compile_features(bytee_render PUBLIC cxx_std_23)
 target_link_libraries(bytee_render PUBLIC bytee::gpu_graph bytee::math)
 bytee_add_shaders(bytee_render NAMESPACE bytee::render::shaders
     SOURCES shaders/fullscreen.vert shaders/lines.vert shaders/lines.frag shaders/mesh.vert shaders/mesh.frag
-        shaders/shadow.vert shaders/skin.comp shaders/tone_map.frag
+        shaders/shadow.vert shaders/skin.comp shaders/sky.vert shaders/sky.frag shaders/sky_light.comp shaders/tone_map.frag
 )
 bytee_render_configure_target(bytee_render)

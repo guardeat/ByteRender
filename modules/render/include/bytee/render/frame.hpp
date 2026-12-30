@@ -5,6 +5,7 @@
 #include <bytee/render/ids.hpp>
 #include <bytee/render/lights.hpp>
 #include <bytee/render/object.hpp>
+#include <bytee/render/sky.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -38,7 +39,8 @@ private:
 
 public:
     std::optional<Sun> sun;
-    // Where nothing is drawn, and the light that comes from there (ambient light); linear.
+    std::optional<Sky> sky;
+    // Without a sky: what is seen where nothing is drawn, and the light that comes from there (ambient light); linear.
     math::Vec3 background{0.2f, 0.2f, 0.2f};
 
     // Forgets everything, also what is set directly.

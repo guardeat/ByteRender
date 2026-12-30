@@ -16,9 +16,11 @@ using MeshPipelines = std::array<gpu::GraphicsPipeline, k_mesh_variant_count>; /
 struct Pipelines {
     MeshPipelines mesh;
     MeshPipelines shadow;
+    gpu::GraphicsPipeline sky;
     gpu::GraphicsPipeline tone_map;
     gpu::GraphicsPipeline lines;
     gpu::ComputePipeline skin;
+    gpu::ComputePipeline sky_light;
 };
 
 [[nodiscard]] core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target_format,

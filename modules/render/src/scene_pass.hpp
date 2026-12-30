@@ -14,7 +14,20 @@ namespace bytee::render::detail {
 inline constexpr gpu::Format k_light_format = gpu::Format::RGBA16Float;
 inline constexpr gpu::Format k_depth_format = gpu::Format::D32Float;
 
-// Draws the scene's meshes as a camera sees them: how much light arrives from where.
+struct SkyDraw {           // push constants: shaders/sky_draw.glsl
+    std::uint64_t sky = 0; // device address
+    math::Vec3 forward;
+    math::Vec3 right;
+    math::Vec3 up;
+    std::uint32_t padding = 0;
+};
+
+struct SkyCommands {
+    gpu::GraphicsPipelineHandle pipeline;
+    SkyDraw draw;
+};
+
+// Draws the scene as a camera sees it: how much light arrives from where.
 class ScenePass {
 private:
     gpu::graph::TextureRef light_;
@@ -23,8 +36,10 @@ public:
     // Set for every draw.
     core::Extent3D extent;
     std::uint32_t sample_count = 1;
-    math::Vec3 background;
     MeshCommands meshes;
+    std::optional<SkyCommands> sky; // none: the background
+    math::Vec3 background;
+    gpu::graph::BufferRef sky_light;
     std::optional<gpu::graph::BufferRef> skinned_buffer; // none: nothing is skinned
     std::optional<gpu::graph::TextureRef> shadow_map;    // none: the sun casts no shadows
 

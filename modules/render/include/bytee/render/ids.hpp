@@ -8,10 +8,12 @@ namespace bytee::render {
 // added later.
 struct MeshTag;
 struct TextureTag;
+struct SkyTextureTag;
 struct MaterialTag;
 struct StaticGroupTag;
 using MeshId = core::Handle<MeshTag>;
 using TextureId = core::Handle<TextureTag>;
+using SkyTextureId = core::Handle<SkyTextureTag>;
 using MaterialId = core::Handle<MaterialTag>;
 using StaticGroupId = core::Handle<StaticGroupTag>;
 

@@ -86,7 +86,7 @@ public:
 
     render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {
         time_ += seconds;
-        frame.background = render::srgb(0x707A88);
+        frame.sky = render::Sky{};
         frame.sun = render::Sun{.direction = {std::sin(time_ * 0.5f), -0.8f, -1.0f}, .intensity = 1.5f};
         for (std::size_t row = 0; row < rows_.size(); ++row) {
             for (std::size_t i = 0; i < k_columns; ++i) {

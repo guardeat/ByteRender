@@ -37,7 +37,7 @@ public:
 
     render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {
         time_ += seconds;
-        frame.background = render::srgb(0x87B5E0);
+        frame.sky = render::Sky{};
         frame.sun = render::Sun{};
         frame.add({.mesh = ground_, .material = grass_});
         frame.add({.mesh = box_,

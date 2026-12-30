@@ -21,6 +21,10 @@ core::Result<TextureId> Assets::add_texture(const TextureDesc& desc) {
     return store_->add_texture(desc);
 }
 
+core::Result<SkyTextureId> Assets::add_sky_texture(const SkyTextureDesc& desc) {
+    return store_->add_sky_texture(desc);
+}
+
 core::Result<MaterialId> Assets::add_material(const MaterialDesc& desc) {
     return store_->add_material(desc);
 }
@@ -38,6 +42,10 @@ void Assets::remove(MeshId mesh) {
 }
 
 void Assets::remove(TextureId texture) {
+    store_->remove(texture);
+}
+
+void Assets::remove(SkyTextureId texture) {
     store_->remove(texture);
 }
 

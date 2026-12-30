@@ -56,6 +56,7 @@ AssetStore::AssetStore(gpu::Device& device, DefaultTextures default_textures, co
     , default_textures_(std::move(default_textures))
     , meshes_(limits.meshes)
     , textures_(limits.textures)
+    , sky_textures_(limits.sky_textures)
     , materials_(limits.materials, default_textures_)
     , static_groups_(limits.static_groups) {}
 
@@ -106,6 +107,20 @@ core::Result<TextureId> AssetStore::add_texture(const TextureDesc& desc) {
     if (!id.is_valid()) {
         return core::make_error(core::ErrorCode::LimitExceeded, "texture '{}': there are already {} textures",
                                 desc.debug_name, textures_.capacity());
+    }
+    return id;
+}
+
+core::Result<SkyTextureId> AssetStore::add_sky_texture(const SkyTextureDesc& desc) {
+    core::Result<gpu::Texture> texture = upload_texture(device_, desc);
+    if (!texture) {
+        return std::move(texture).error();
+    }
+    const std::scoped_lock lock{mutex_};
+    const SkyTextureId id = sky_textures_.insert(std::move(*texture));
+    if (!id.is_valid()) {
+        return core::make_error(core::ErrorCode::LimitExceeded, "sky texture '{}': there are already {} sky textures",
+                                desc.debug_name, sky_textures_.capacity());
     }
     return id;
 }
@@ -222,6 +237,14 @@ void AssetStore::remove(TextureId texture) {
         retired_textures_.push(std::move(*found), draw_count_);
         textures_.remove(texture);
         materials_.forget_texture(texture, textures_, default_textures_);
+    }
+}
+
+void AssetStore::remove(SkyTextureId texture) {
+    const std::scoped_lock lock{mutex_};
+    if (gpu::Texture* found = sky_textures_.try_get(texture)) {
+        retired_textures_.push(std::move(*found), draw_count_);
+        sky_textures_.remove(texture);
     }
 }
 

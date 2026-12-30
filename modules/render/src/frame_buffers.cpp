@@ -32,6 +32,10 @@ core::Result<std::uint64_t> FrameBuffers::write_lines(gpu::Device& device, std::
     return lines_.write(device, "lines", vertices);
 }
 
+core::Result<std::uint64_t> FrameBuffers::write_sky(gpu::Device& device, const GpuSky& sky) {
+    return sky_.write(device, "sky", std::span{&sky, 1});
+}
+
 core::Result<std::uint64_t> FrameBuffers::write_cascades(gpu::Device& device, std::span<const GpuCascade> cascades) {
     return cascades_.write(device, "cascades", cascades);
 }

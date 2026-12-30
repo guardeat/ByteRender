@@ -3,6 +3,7 @@
 #include "bytee/bindless.glsl"
 #include "lighting.glsl"
 #include "scene.glsl"
+#include "sky.glsl"
 #include "sun_shadow.glsl"
 
 layout(location = 0) in vec3 in_position;
@@ -37,15 +38,19 @@ void main() {
                      material.metallic * metallic_roughness.b,
                      widened_roughness(material.roughness * metallic_roughness.g, normal));
 
-    vec3 light = reflect_light(surface, pc.view.to_sun) * pc.view.sun_light;
+    const Sky sky = pc.view.sky.sky;
+    const SkyLight sky_light = pc.view.sky_light.light;
+
+    vec3 light = reflect_light(surface, sky.to_sun) * sky_light.sun_light;
     const vec3 mesh_normal = normalize(in_normal);
-    if (dot(mesh_normal, pc.view.to_sun) <= 0.0) {
+    if (dot(mesh_normal, sky.to_sun) <= 0.0) {
         light = vec3(0.0); // a normal map cannot let the sun shine through
     } else if (light != vec3(0.0)) {
         light *= sunlight_at(in_position, mesh_normal, 1.0 / gl_FragCoord.w);
     }
     const vec3 mirrored = mirrored_part(surface);
-    light += pc.view.environment * (surface.diffuse * (1.0 - mirrored) + mirrored);
+    light += light_from_around(sky_light, normal) * surface.diffuse * (1.0 - mirrored);
+    light += mirrored_sky(sky, sky_light, reflect(-surface.to_camera, normal), surface.roughness) * mirrored;
     light += material.emissive * sample_material(material.emissive_texture).rgb;
     out_light = vec4(light, 1.0);
 }

@@ -43,6 +43,7 @@ private:
     core::Pool<Mesh, MeshTag> meshes_;
     GeometryStore geometry_;
     TexturePool textures_;
+    core::Pool<gpu::Texture, SkyTextureTag> sky_textures_;
     MaterialTable materials_;
     RetireQueue<GeometryRange> retired_geometry_;
     core::Pool<StaticGroup, StaticGroupTag> static_groups_;
@@ -66,6 +67,9 @@ public:
         [[nodiscard]] const StaticGroup* static_group(StaticGroupId id) const noexcept {
             return store_.static_groups_.try_get(id);
         }
+        [[nodiscard]] const gpu::Texture* sky_texture(SkyTextureId id) const noexcept {
+            return store_.sky_textures_.try_get(id);
+        }
         [[nodiscard]] const GeometryStore& geometry() const noexcept { return store_.geometry_; }
         [[nodiscard]] const MaterialTable& materials() const noexcept { return store_.materials_; }
     };
@@ -75,11 +79,13 @@ public:
 
     [[nodiscard]] core::Result<MeshId> add_mesh(const MeshDesc& desc);
     [[nodiscard]] core::Result<TextureId> add_texture(const TextureDesc& desc);
+    [[nodiscard]] core::Result<SkyTextureId> add_sky_texture(const SkyTextureDesc& desc);
     [[nodiscard]] core::Result<MaterialId> add_material(const MaterialDesc& desc);
     [[nodiscard]] core::Result<void> set_material(MaterialId material, const MaterialDesc& desc);
     [[nodiscard]] core::Result<StaticGroupId> add_static_group(std::span<const Object> objects);
     void remove(MeshId mesh);
     void remove(TextureId texture);
+    void remove(SkyTextureId texture);
     void remove(MaterialId material);
     void remove(StaticGroupId group);
     [[nodiscard]] std::optional<Sphere> bounds(MeshId mesh) const;

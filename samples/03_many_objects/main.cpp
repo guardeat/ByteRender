@@ -43,7 +43,7 @@ public:
 
     render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {
         time_ += seconds;
-        frame.background = render::srgb(0x9FB7D1);
+        frame.sky = render::Sky{};
         frame.sun = render::Sun{};
         for (int z = 0; z < k_side; ++z) {
             for (int x = 0; x < k_side; ++x) {

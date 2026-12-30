@@ -8,6 +8,7 @@
 #include <bytee/render/material.hpp>
 #include <bytee/render/mesh.hpp>
 #include <bytee/render/object.hpp>
+#include <bytee/render/sky.hpp>
 #include <bytee/render/texture.hpp>
 
 #include <cstdint>
@@ -30,6 +31,7 @@ enum class Visibility : std::uint8_t;
 struct AssetLimits {
     std::uint32_t meshes = 1u << 16;
     std::uint32_t textures = 1u << 14;
+    std::uint32_t sky_textures = 1u << 8;
     std::uint32_t materials = 1u << 16;
     std::uint32_t static_groups = 1u << 12;
 };
@@ -53,6 +55,7 @@ public:
 
     [[nodiscard]] core::Result<MeshId> add_mesh(const MeshDesc& desc);
     [[nodiscard]] core::Result<TextureId> add_texture(const TextureDesc& desc);
+    [[nodiscard]] core::Result<SkyTextureId> add_sky_texture(const SkyTextureDesc& desc);
     [[nodiscard]] core::Result<MaterialId> add_material(const MaterialDesc& desc);
     // Changes a material wherever it is used, from the next draw on. Fails with InvalidArgument.
     [[nodiscard]] core::Result<void> set_material(MaterialId material, const MaterialDesc& desc);
@@ -62,8 +65,9 @@ public:
     [[nodiscard]] core::Result<StaticGroupId> add_static_group(std::span<const Object> objects);
 
     void remove(MeshId mesh);
-    void remove(TextureId texture);   // materials that use it do without
-    void remove(MaterialId material); // objects that use it are plain grey
+    void remove(TextureId texture);    // materials that use it do without
+    void remove(SkyTextureId texture); // skies that use it are computed
+    void remove(MaterialId material);  // objects that use it are plain grey
     void remove(StaticGroupId group);
 
     [[nodiscard]] std::optional<Sphere> bounds(MeshId mesh) const; // none: there is no such mesh

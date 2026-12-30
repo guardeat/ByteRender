@@ -1,6 +1,7 @@
 #include "pipelines.hpp"
 
 #include "fullscreen.vert.hpp"
+#include "keep.hpp"
 #include "lines.frag.hpp"
 #include "lines.vert.hpp"
 #include "mesh.frag.hpp"
@@ -9,6 +10,9 @@
 #include "shadow.vert.hpp"
 #include "shadow_pass.hpp"
 #include "skin.comp.hpp"
+#include "sky.frag.hpp"
+#include "sky.vert.hpp"
+#include "sky_light.comp.hpp"
 #include "tone_map.frag.hpp"
 
 #include <span>
@@ -59,13 +63,15 @@ core::Result<gpu::GraphicsPipeline> create_line_pipeline(gpu::Device& device, gp
                                             .debug_name = "lines"});
 }
 
-template <class Resource_>
-core::Result<void> keep(Resource_& place, core::Result<Resource_> created) {
-    if (!created) {
-        return std::move(created).error();
-    }
-    place = std::move(*created);
-    return {};
+core::Result<gpu::GraphicsPipeline> create_sky_pipeline(gpu::Device& device, std::uint32_t sample_count) {
+    return device.create_graphics_pipeline(
+        {.vertex = {.spirv = shaders::sky_vert},
+         .fragment = {.spirv = shaders::sky_frag},
+         .color_formats = std::span{&k_light_format, 1},
+         .depth_format = k_depth_format,
+         .depth = {.test = true, .compare = gpu::CompareOp::GreaterOrEqual}, // where there is nothing
+         .sample_count = sample_count,
+         .debug_name = "sky"});
 }
 
 // Whether the GPU can draw with so many samples: better to know now than at the first frame.
@@ -94,6 +100,9 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target
         BYTEE_TRY(keep(pipelines.mesh[i], create_mesh_pipeline(device, variant, sample_count)));
         BYTEE_TRY(keep(pipelines.shadow[i], create_shadow_pipeline(device, variant)));
     }
+    BYTEE_TRY(keep(pipelines.sky, create_sky_pipeline(device, sample_count)));
+    BYTEE_TRY(keep(pipelines.sky_light, device.create_compute_pipeline({.shader = {.spirv = shaders::sky_light_comp},
+                                                                        .debug_name = "sky light"})));
     BYTEE_TRY(keep(pipelines.tone_map, create_tone_map_pipeline(device, target_format)));
     BYTEE_TRY(keep(pipelines.lines, create_line_pipeline(device, target_format)));
     BYTEE_TRY(keep(pipelines.skin,
