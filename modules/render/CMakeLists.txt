@@ -1,10 +1,27 @@
 # bytee::render — meshes, materials, lights and cameras, and how a frame is drawn from them.
 
 add_library(bytee_render STATIC
+    src/asset_store.cpp
+    src/assets.cpp
+    src/camera.cpp
     src/color.cpp
+    src/frame.cpp
+    src/geometry_store.cpp
+    src/gpu_types.cpp
+    src/mesh_data.cpp
+    src/pipelines.cpp
+    src/range_allocator.cpp
+    src/renderer.cpp
+    src/renderer_state.cpp
+    src/scene_pass.cpp
+    src/shapes.cpp
+    src/upload_buffer.cpp
 )
 add_library(bytee::render ALIAS bytee_render)
 target_include_directories(bytee_render PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_compile_features(bytee_render PUBLIC cxx_std_23)
 target_link_libraries(bytee_render PUBLIC bytee::gpu_graph bytee::math)
+bytee_add_shaders(bytee_render NAMESPACE bytee::render::shaders
+    SOURCES shaders/mesh.vert shaders/mesh.frag
+)
 bytee_render_configure_target(bytee_render)

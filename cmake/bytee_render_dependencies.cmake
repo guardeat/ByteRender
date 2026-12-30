@@ -1,4 +1,4 @@
-# Dependencies, pinned by SHA-256: ByteMath and ByteGPU; doctest for tests.
+# Dependencies, pinned by SHA-256: ByteMath and ByteGPU; BytePlatform for samples, doctest for tests.
 
 # Populate directly instead of through a sub-build, whose own cache records absolute paths: after the project directory
 # is moved, `cmake --fresh` is then enough (CMake 3.30+; older versions need the build directory deleted).
@@ -48,6 +48,16 @@ function(bytee_render_add_bytegpu out_dir)
         c3c60a0a569e69fdcb605aea1376db0f14f3b07e
         5695542786bb88e1ca67c1c3465570b683d92efca7f6ae7b12ba76b67314230f)
     add_subdirectory("${source_dir}" "${PROJECT_BINARY_DIR}/_deps/bytegpu" EXCLUDE_FROM_ALL)
+    set(${out_dir} "${source_dir}" PARENT_SCOPE)
+endfunction()
+
+# BytePlatform on GLFW: windows and input of the samples. Sets <out_dir> to its source directory, whose sample helpers ours
+# use.
+function(bytee_render_add_byteplatform out_dir)
+    bytee_render_find_library(source_dir BytePlatform "${BYTEE_RENDER_BYTEPLATFORM_DIR}"
+        43c3a6053c83573679786725712263750e001b89
+        4a6527e5e81c6e2bf22fc638e2461040c3941f6c78d0ae2d43a9399f38e6dae8)
+    add_subdirectory("${source_dir}" "${PROJECT_BINARY_DIR}/_deps/byteplatform" EXCLUDE_FROM_ALL)
     set(${out_dir} "${source_dir}" PARENT_SCOPE)
 endfunction()
 

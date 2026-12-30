@@ -15,11 +15,14 @@ Looking for the RHI and the render graph that used to be here? That library is n
 
 ## Build
 Needs a C++23 compiler, CMake 3.25+ and what ByteGPU needs ([its setup](https://github.com/guardeat/ByteGPU#setup)).
-ByteGPU and ByteMath are fetched; directories of those names next to this one are used instead.
+ByteGPU, ByteMath and (for the samples) BytePlatform are fetched; directories of those names next to this one are used
+instead.
 
 ```sh
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug    # presets: debug release asan tsan
 ctest --preset debug -LE gpu                                                    # without the tests that need a GPU
+build/debug/bin/01_shapes                                                       # a sample; Escape ends it
+build/debug/bin/01_shapes --screenshot shapes.ppm                               # without a window
 ```
 
 ## License

@@ -1,0 +1,71 @@
+#pragma once
+
+#include <bytee/core/result.hpp>
+#include <bytee/gpu/device.hpp>
+#include <bytee/gpu/format.hpp>
+#include <bytee/gpu/graph/render_graph.hpp>
+#include <bytee/render/assets.hpp>
+#include <bytee/render/camera.hpp>
+#include <bytee/render/frame.hpp>
+
+#include <cstdint>
+#include <memory>
+#include <span>
+
+namespace bytee::render {
+
+namespace detail {
+class RendererState;
+} // namespace detail
+
+inline constexpr std::uint32_t k_max_views = 8; // of one draw()
+
+struct RendererDesc {
+    gpu::Format target_format = gpu::Format::BGRA8Srgb; // of every View::target
+    // How many draws the GPU may be behind: the swapchain's number, or more.
+    std::uint32_t frames_in_flight = 2;
+    AssetLimits limits;
+};
+
+// One picture of the frame: a camera and the texture it is drawn into.
+struct View {
+    Camera camera;
+    gpu::graph::TextureRef target;
+};
+
+// Turns frames into passes of a render graph. Used by one thread at a time.
+class Renderer {
+private:
+    Assets assets_;
+    std::unique_ptr<detail::RendererState> state_;
+
+public:
+    ~Renderer();
+    Renderer(Renderer&&) noexcept;
+    Renderer& operator=(Renderer&&) noexcept;
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    [[nodiscard]] Assets& assets() noexcept { return assets_; }
+    [[nodiscard]] const Assets& assets() const noexcept { return assets_; }
+
+    // Adds the passes that draw `frame` to `graph`. Everything is read from `frame` before this returns. The passes
+    // live in the renderer: execute the graph before the next draw(). Call it once per frame and pass all its views
+    // together. Errors: InvalidArgument (no views, or too many), OutOfMemory, DeviceLost.
+    [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
+                                          std::span<const View> views);
+    [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view) {
+        return draw(graph, frame, std::span{&view, 1});
+    }
+
+private:
+    friend core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);
+
+    Renderer(Assets assets, std::unique_ptr<detail::RendererState> state) noexcept;
+};
+
+// Compiles every shader there will ever be: do it while loading. `device` must outlive the renderer and stay where it
+// is.
+[[nodiscard]] core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);
+
+} // namespace bytee::render

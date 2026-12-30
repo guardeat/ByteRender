@@ -21,18 +21,19 @@ endfunction()
 
 # Plain data and functions: no GPU.
 bytee_render_add_test_executable(bytee_render_tests
-    SOURCES test_color.cpp
+    SOURCES test_camera.cpp test_color.cpp test_mesh.cpp test_range_allocator.cpp
     LIBRARIES bytee::render
 )
+target_include_directories(bytee_render_tests PRIVATE "${PROJECT_SOURCE_DIR}/modules/render/src") # its internals
 
 # What is drawn, without a window. "support/..." are ByteGPU's test helpers: the device fixture, which fails a test on any
 # warning of the validation layer, and image comparison.
 bytee_render_add_test_executable(bytee_render_image_tests
-    SOURCES image/test_color_output.cpp
+    SOURCES image/test_color_output.cpp image/test_objects.cpp
     LIBRARIES bytee::render
     LABELS gpu
 )
 target_include_directories(bytee_render_image_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
-bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::shaders
+bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::tests::shaders
     SOURCES shaders/fullscreen.vert shaders/solid.frag
 )

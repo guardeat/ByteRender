@@ -14,6 +14,9 @@ project(ByteRender
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(bytee_render_options)
+if(APPLE AND BYTEE_RENDER_BUILD_SAMPLES)
+    enable_language(OBJCXX) # BytePlatform's macOS part; languages are enabled at top level
+endif()
 include(bytee_render_compiler)
 include(bytee_render_dependencies)
 
@@ -31,6 +34,10 @@ bytee_render_add_bytemath()
 bytee_render_add_bytegpu(bytegpu_dir)
 
 add_subdirectory(modules/render)
+
+if(BYTEE_RENDER_BUILD_SAMPLES)
+    add_subdirectory(samples)
+endif()
 
 if(BYTEE_RENDER_BUILD_TESTS)
     enable_testing()

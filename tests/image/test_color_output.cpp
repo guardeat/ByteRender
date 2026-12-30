@@ -54,8 +54,8 @@ public:
 
 TEST_CASE_FIXTURE(DeviceFixture, "A color written as sRGB comes out of the GPU unchanged") {
     static constexpr std::array k_formats{k_format};
-    auto pipeline = device.create_graphics_pipeline({.vertex = {.spirv = render::shaders::fullscreen_vert},
-                                                     .fragment = {.spirv = render::shaders::solid_frag},
+    auto pipeline = device.create_graphics_pipeline({.vertex = {.spirv = render::tests::shaders::fullscreen_vert},
+                                                     .fragment = {.spirv = render::tests::shaders::solid_frag},
                                                      .color_formats = k_formats,
                                                      .debug_name = "solid"});
     REQUIRE_MESSAGE(pipeline.has_value(), error_text(pipeline));
