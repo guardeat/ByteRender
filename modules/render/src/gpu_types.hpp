@@ -95,10 +95,15 @@ struct GpuView {
     std::uint64_t cascades = 0; // GpuCascade
     std::uint64_t sky = 0;      // GpuSky
     std::uint64_t sky_light = 0;
+    std::uint64_t lights = 0;     // GpuLight
+    std::uint64_t light_grid = 0; // GpuLightGrid
+    math::Vec2 picture_size;
     math::Vec3 camera_position;
     std::uint32_t material_sampler = 0; // bindless index
     std::uint32_t cascade_count = 0;    // 0: the sun casts no shadows
     std::uint32_t shadow_sampler = 0;
+    float near_depth = 0.0f;
+    std::uint32_t light_count = 0;
 };
 
 struct GpuDraw { // push constants

@@ -16,12 +16,14 @@ struct Field {
     std::vector<render::Object> objects; // empty if they are a static group
     std::optional<render::StaticGroupId> group;
     render::Camera camera;
+    std::vector<render::PointLight> lights;
 };
 
 struct FieldDesc {
     std::uint32_t objects = 0;
     std::uint32_t meshes = 0;
     bool is_static = false;
+    std::uint32_t lights = 0;
 };
 
 [[nodiscard]] core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc);

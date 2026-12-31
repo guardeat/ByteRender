@@ -14,4 +14,25 @@ struct Sun {
     float shadow_distance = 100.0f;
 };
 
+// The strength of the lights below is for a distance of 1; it is a quarter at twice the distance, and fades to nothing
+// at `range`. A short range keeps many lights fast: only what lies within it is lit. They cast no shadows. A picture
+// can have 1024 of them; the report says if there were more.
+
+struct PointLight {
+    math::Vec3 position;
+    math::Vec3 color{1.0f, 1.0f, 1.0f}; // linear
+    float intensity = 1.0f;
+    float range = 10.0f;
+};
+
+struct SpotLight {
+    math::Vec3 position;
+    math::Vec3 direction{0.0f, -1.0f, 0.0f}; // the way its light travels; any length but 0
+    math::Vec3 color{1.0f, 1.0f, 1.0f};      // linear
+    float intensity = 1.0f;
+    float range = 10.0f;
+    float inner_angle = 0.3f; // radians from the direction: full light within
+    float outer_angle = 0.5f; // none beyond
+};
+
 } // namespace bytee::render

@@ -77,8 +77,10 @@ frame ── upload ── skin (compute) ─┬─ per view: cull ── sort �
 ```
 
 **Forward shading with clustered lights**, not deferred. One path for opaque and transparent, little memory traffic (Apple's
-tile-based GPUs, integrated GPUs), and it allows MSAA. The view volume is divided into cells; each pixel looks only at the
-lights of its cell.
+tile-based GPUs, integrated GPUs), and it allows MSAA. A pixel only looks at the lights near
+it: the picture is divided into 16 x 9 tiles with one bit per light, the distance into 128 slices that know their first and
+last light (lights are sorted by distance). No lists per cell, so nothing can overflow. Built on the CPU per view, for up to
+1024 lights in it (the nearest; the report counts the rest), from any number in the frame.
 
 **MSAA, no temporal anti-aliasing.** Sharp pictures without ghosting, and the renderer never needs last frame's data.
 Every sample is tone mapped before they are averaged, so edges against the sun are as smooth as others. Highlights, which
@@ -112,6 +114,8 @@ masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
 Measured (`bytee_render_benchmarks`, one CPU thread, Apple M5 Pro): `draw()` with 100,000 objects of 100 meshes, about a tenth
 of them visible, takes 0.9 ms with the sun's four shadow maps (target: about 1 ms), and filling the frame 0.2 ms. The same
 objects as a static group: 0.25 ms together; a million static objects: 2.1 ms. Recording the draw commands: 9 microseconds.
+10,000 lights, about a tenth of them in view, add 0.1 ms on the CPU and 0.1 ms on the GPU, which needs 0.7 to 0.9 ms for the
+picture (1920 x 1080, 4 samples per pixel).
 
 ## 7. Looking good by default
 - Metallic-roughness materials, as in glTF. Colors in the API are linear; `srgb(0xFFC457)` converts.
@@ -154,7 +158,7 @@ Each its own commit there, made in the step that needs it.
 |---|---|
 | `bytee_add_shaders` callable from other projects | Step 1 (done) |
 | Multisampled textures whose samples shaders can read, alpha to coverage | Step 8 (done) |
-| GPU timestamps | Step 11: measuring passes |
+| GPU timestamps: the render graph measures its passes | Step 11 (done) |
 | BC7 / ASTC textures | later: texture memory |
 
 **Known limit:** on macOS ByteGPU can have about 1200 textures at once (MoltenVK). Enough to start; `add_texture` fails

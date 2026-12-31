@@ -32,7 +32,8 @@ core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc) {
     }
     Field field{.objects = {},
                 .group = {},
-                .camera = {.vertical_fov = math::radians(22.0f)}}; // 36 degrees wide: a tenth of a circle
+                .camera = {.vertical_fov = math::radians(22.0f)},
+                .lights = {}}; // 36 degrees wide: a tenth of a circle
     field.objects.reserve(desc.objects);
     for (std::uint32_t i = 0; i < desc.objects; ++i) {
         const float angle = fraction(engine) * math::k_two_pi;
@@ -42,6 +43,12 @@ core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc) {
                                  .transform = {.translation = {distance * std::sin(angle), fraction(engine) - 0.5f,
                                                                distance * std::cos(angle)},
                                                .rotation = math::from_axis_angle(math::axis::y, angle)}});
+    }
+    for (std::uint32_t i = 0; i < desc.lights; ++i) {
+        const float angle = fraction(engine) * math::k_two_pi;
+        const float distance = 5.0f + 100.0f * std::sqrt(fraction(engine));
+        field.lights.push_back(
+            {.position = {distance * std::sin(angle), 1.0f, distance * std::cos(angle)}, .range = 5.0f});
     }
     if (desc.is_static) {
         core::Result<render::StaticGroupId> group = assets.add_static_group(field.objects);

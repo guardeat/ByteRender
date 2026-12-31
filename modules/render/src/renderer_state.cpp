@@ -80,7 +80,8 @@ core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Fra
                                  .addresses = *addresses,
                                  .sky_light = sky_light,
                                  .skinned_buffer = *skinned,
-                                 .skinned_vertices = *skinned ? skinned_vertices_.source(device_) : VertexSource{}};
+                                 .skinned_vertices = *skinned ? skinned_vertices_.source(device_) : VertexSource{},
+                                 .problems = report_.problems};
     report_.views.clear();
     for (Picture& picture : std::span{pictures_}.first(views.size())) {
         BYTEE_TRY(picture.add_passes(context));

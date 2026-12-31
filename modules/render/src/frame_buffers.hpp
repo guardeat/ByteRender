@@ -3,6 +3,7 @@
 #include "cascades.hpp"
 #include "draw_list.hpp"
 #include "gpu_types.hpp"
+#include "light_grid.hpp"
 #include "material_table.hpp"
 #include "upload_buffer.hpp"
 #include "visible_scene.hpp"
@@ -35,6 +36,10 @@ private:
         UploadBuffer visible;
         UploadBuffer view;
     };
+    struct LightBuffers {
+        UploadBuffer lights;
+        UploadBuffer grid;
+    };
 
     UploadBuffer instances_;
     UploadBuffer instance_lists_;
@@ -46,6 +51,7 @@ private:
     std::uint64_t materials_version_ = 0; // of what materials_ holds
     std::uint64_t materials_address_ = 0;
     std::array<VolumeBuffers, k_max_volumes> volumes_;
+    std::array<LightBuffers, k_max_views> lights_;
 
 public:
     // Materials rarely change: they are written again only then.
@@ -56,6 +62,9 @@ public:
     [[nodiscard]] core::Result<std::uint64_t> write_sky(gpu::Device& device, const GpuSky& sky);
     // Of all views of the frame.
     [[nodiscard]] core::Result<std::uint64_t> write_cascades(gpu::Device& device, std::span<const GpuCascade> cascades);
+    // Sets what `view` says about lights. Writes nothing if there are none.
+    [[nodiscard]] core::Result<void> write_lights(gpu::Device& device, std::uint32_t picture, const LightGrid& lights,
+                                                  GpuView& view);
     // `view`: complete but for what is visible, which is `objects`.
     [[nodiscard]] core::Result<std::uint64_t> write_view(gpu::Device& device, std::uint32_t volume, GpuView view,
                                                          const DrawList& objects);

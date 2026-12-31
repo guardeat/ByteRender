@@ -21,13 +21,14 @@ enum class ProblemKind : std::uint8_t {
     UnknownStaticGroup, // a removed group: nothing of it is drawn
     UnknownSkyTexture,  // a removed texture: the sky is computed
     InvalidTransform,   // not a number, or infinite, also of a joint: the object is not drawn
+    TooManyLights,      // more than 1024 reach into a view: the farthest are left out
     WrongJointCount,    // posed, but its mesh has no skin or one of more joints: the object is not drawn
 };
 
 struct Problem {
     ProblemKind kind = ProblemKind::UnknownMesh;
     std::uint32_t count = 0;
-    std::uint64_t first_tag = 0; // of the first object that has it; 0 for static groups and skies
+    std::uint64_t first_tag = 0; // of the first object that has it; 0 for what has no tag
 };
 
 // What the last draw() consisted of, and what was wrong with its frame.

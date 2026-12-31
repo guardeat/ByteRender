@@ -38,8 +38,13 @@ struct EdgeFixture : RenderFixture {
 
 TEST_CASE_FIXTURE(EdgeFixture, "Edges are smooth with several samples and jagged with one") {
     CHECK(count_between(draw_square(1, 0.5f), 15, 170) == 0);
-    CHECK(count_between(draw_square(2, 0.5f), 15, 170) > 20);
     CHECK(count_between(draw_square(4, 0.5f), 15, 170) > 40);
+    // 2 is not for every GPU: then it must be refused, not drawn some other way.
+    if (const auto two = render::create_renderer(device, {.target_format = k_format, .sample_count = 2}); two) {
+        CHECK(count_between(draw_square(2, 0.5f), 15, 170) > 20);
+    } else {
+        CHECK(two.error().code() == core::ErrorCode::NotSupported);
+    }
 }
 
 TEST_CASE_FIXTURE(EdgeFixture, "Edges of very bright things are as smooth as others") {

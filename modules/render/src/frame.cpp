@@ -9,6 +9,8 @@ void Frame::clear() noexcept {
     skinned_objects_.clear();
     joints_.clear();
     line_vertices_.clear();
+    point_lights_.clear();
+    spot_lights_.clear();
     sun.reset();
     sky.reset();
     background = Frame{}.background;

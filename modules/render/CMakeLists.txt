@@ -14,6 +14,7 @@ add_library(bytee_render STATIC
     src/frame_buffers.cpp
     src/geometry_store.cpp
     src/gpu_types.cpp
+    src/light_grid.cpp
     src/line_pass.cpp
     src/material_table.cpp
     src/mesh_data.cpp

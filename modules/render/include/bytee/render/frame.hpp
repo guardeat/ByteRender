@@ -36,6 +36,8 @@ private:
     std::vector<SkinnedObject> skinned_objects_;
     std::vector<math::Mat4> joints_; // of all skinned objects
     std::vector<LineVertex> line_vertices_;
+    std::vector<PointLight> point_lights_;
+    std::vector<SpotLight> spot_lights_;
 
 public:
     std::optional<Sun> sun;
@@ -53,6 +55,9 @@ public:
     // Copied.
     void add(const Object& object, std::span<const math::Mat4> joints);
 
+    void add_light(const PointLight& light) { point_lights_.push_back(light); }
+    void add_light(const SpotLight& light) { spot_lights_.push_back(light); }
+
     // Lines are for debugging: they are drawn over everything, one pixel wide, in exactly their color.
     void add_line(math::Vec3 from, math::Vec3 to, math::Vec4 color);
     void add_lines(std::span<const LineVertex> vertices); // two per line
@@ -64,6 +69,8 @@ public:
         return std::span{joints_}.subspan(object.first_joint, object.joint_count);
     }
     [[nodiscard]] std::span<const LineVertex> line_vertices() const noexcept { return line_vertices_; }
+    [[nodiscard]] std::span<const PointLight> point_lights() const noexcept { return point_lights_; }
+    [[nodiscard]] std::span<const SpotLight> spot_lights() const noexcept { return spot_lights_; }
 };
 
 } // namespace bytee::render

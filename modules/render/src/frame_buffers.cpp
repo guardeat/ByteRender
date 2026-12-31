@@ -1,5 +1,7 @@
 #include "frame_buffers.hpp"
 
+#include "keep.hpp"
+
 namespace bytee::render::detail {
 
 core::Result<std::uint64_t> FrameBuffers::write_materials(gpu::Device& device, const MaterialTable& materials) {
@@ -38,6 +40,17 @@ core::Result<std::uint64_t> FrameBuffers::write_sky(gpu::Device& device, const G
 
 core::Result<std::uint64_t> FrameBuffers::write_cascades(gpu::Device& device, std::span<const GpuCascade> cascades) {
     return cascades_.write(device, "cascades", cascades);
+}
+
+core::Result<void> FrameBuffers::write_lights(gpu::Device& device, std::uint32_t picture, const LightGrid& lights,
+                                              GpuView& view) {
+    view.light_count = static_cast<std::uint32_t>(lights.lights().size());
+    if (view.light_count > 0) {
+        BYTEE_TRY(keep(view.lights, lights_[picture].lights.write(device, "lights", lights.lights())));
+        BYTEE_TRY(
+            keep(view.light_grid, lights_[picture].grid.write(device, "light grid", std::span{&lights.grid(), 1})));
+    }
+    return {};
 }
 
 core::Result<std::uint64_t> FrameBuffers::write_view(gpu::Device& device, std::uint32_t volume, GpuView view,

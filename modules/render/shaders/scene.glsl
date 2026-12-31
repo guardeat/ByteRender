@@ -2,6 +2,7 @@
 #ifndef BYTEE_RENDER_SCENE_GLSL
 #define BYTEE_RENDER_SCENE_GLSL
 
+#include "lights.glsl"
 #include "sky_types.glsl"
 #include "vertex_types.glsl"
 
@@ -46,10 +47,15 @@ layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Vie
     Cascades cascades;
     SkyData sky;
     SkyLightData sky_light;
+    Lights lights;
+    LightGrid light_grid;
+    vec2 picture_size;
     vec3 camera_position;
     uint material_sampler;
     uint cascade_count; // 0: the sun casts no shadows
     uint shadow_sampler;
+    float near_depth;
+    uint light_count;
 };
 
 layout(push_constant, scalar) uniform PushConstants {

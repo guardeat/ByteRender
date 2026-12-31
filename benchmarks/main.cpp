@@ -1,7 +1,8 @@
-// The CPU time of a frame with many objects, on one thread:
+// The time of a frame with many objects, on one thread of the CPU:
 //   fill     the caller puts its objects into the Frame
 //   draw     Renderer::draw(): look up, cull, sort, write what the GPU reads
 //   record   the render graph turns the passes into commands
+//   gpu      the GPU draws them, 1920 x 1080 with 4 samples per pixel (0: it has no clock)
 // Build with the release preset for meaningful numbers. The median of many frames is printed.
 //
 //   bytee_render_benchmarks [--quick]   (--quick: few objects and frames, for automated runs: ctest)
@@ -33,6 +34,7 @@ struct FrameTimes { // microseconds
     double fill = 0.0;
     double draw = 0.0;
     double record = 0.0;
+    double gpu = 0.0;
 };
 
 template <std::invocable Function_>
@@ -56,11 +58,17 @@ core::Result<FrameTimes> time_frame(gpu::Device& device, render::Renderer& rende
         if (field.group) {
             frame.add(*field.group);
         }
+        for (const render::PointLight& light : field.lights) {
+            frame.add_light(light);
+        }
         for (const render::Object& object : field.objects) {
             frame.add(object);
         }
     });
     graph.reset();
+    for (const gpu::graph::PassTime& pass : graph.pass_times()) { // of the frame before
+        times.gpu += pass.milliseconds * 1000.0;
+    }
     const gpu::graph::TextureRef target_ref = graph.import_texture(
         "target", target, {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::ColorAttachment});
     core::Result<void> drawn;
@@ -73,7 +81,7 @@ core::Result<FrameTimes> time_frame(gpu::Device& device, render::Renderer& rende
         return std::move(commands).error();
     }
     BYTEE_TRY(device.submit(std::move(*commands)));
-    BYTEE_TRY(device.wait_idle()); // the GPU's time is not part of it
+    BYTEE_TRY(device.wait_idle()); // so it is not in the CPU's way
     return times;
 }
 
@@ -94,6 +102,7 @@ core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, i
         return std::move(target).error();
     }
     gpu::graph::RenderGraph graph{device};
+    graph.set_timing(true);
     render::Frame frame;
     std::vector<FrameTimes> times;
     for (int i = 0; i < frames; ++i) {
@@ -103,9 +112,10 @@ core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, i
         }
         times.push_back(*time);
     }
-    std::printf("%8u %-7s objects, %4u meshes: fill %7.1f us, draw %7.1f us, record %6.1f us\n", desc.objects,
-                desc.is_static ? "static" : "moving", desc.meshes, median(times, &FrameTimes::fill),
-                median(times, &FrameTimes::draw), median(times, &FrameTimes::record));
+    std::printf(
+        "%8u %-7s objects, %4u meshes, %4u lights: fill %6.1f us, draw %7.1f us, record %6.1f us, gpu %7.1f us\n",
+        desc.objects, desc.is_static ? "static" : "moving", desc.meshes, desc.lights, median(times, &FrameTimes::fill),
+        median(times, &FrameTimes::draw), median(times, &FrameTimes::record), median(times, &FrameTimes::gpu));
     return {};
 }
 
@@ -132,6 +142,7 @@ int main(int argc, char** argv) {
               : std::vector<benchmarks::FieldDesc>{{.objects = 10'000, .meshes = 100},
                                                    {.objects = 100'000, .meshes = 100},
                                                    {.objects = 100'000, .meshes = 5'000},
+                                                   {.objects = 100'000, .meshes = 100, .lights = 10'000},
                                                    {.objects = 100'000, .meshes = 100, .is_static = true},
                                                    {.objects = 1'000'000, .meshes = 100, .is_static = true}};
     for (const benchmarks::FieldDesc& desc : fields) {

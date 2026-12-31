@@ -4,6 +4,7 @@
 #include "culling.hpp"
 #include "fixed_resources.hpp"
 #include "frame_buffers.hpp"
+#include "light_grid.hpp"
 #include "line_pass.hpp"
 #include "scene_pass.hpp"
 #include "shadow_pass.hpp"
@@ -37,6 +38,7 @@ struct PictureContext {
     gpu::graph::BufferRef sky_light;
     std::optional<gpu::graph::BufferRef> skinned_buffer; // none: nothing is skinned
     VertexSource skinned_vertices;
+    std::vector<Problem>& problems;
 };
 
 // One view of the frame, and the passes that draw it. The graph refers to the passes until it has executed.
@@ -45,10 +47,12 @@ private:
     View view_;
     core::Extent3D extent_;
     float aspect_ = 1.0f;
-    std::uint32_t volume_ = 0;                                     // among all volumes
+    CullVolume camera_volume_;
+    std::uint32_t volume_ = 0; // among all volumes, and the picture's place among the pictures
     std::optional<std::array<Cascade, k_cascade_count>> cascades_; // none: the sun casts no shadows
     std::uint32_t first_cascade_volume_ = 0;
     std::uint32_t first_cascade_ = 0; // among all cascades
+    LightGrid lights_;
 
     std::array<ShadowPass, k_cascade_count> shadow_passes_;
     ScenePass scene_pass_;
