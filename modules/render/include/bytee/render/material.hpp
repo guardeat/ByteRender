@@ -3,9 +3,18 @@
 #include <bytee/math/vec.hpp>
 #include <bytee/render/ids.hpp>
 
+#include <cstdint>
 #include <string_view>
 
 namespace bytee::render {
+
+// What opacity means: that of the material, times its base color texture's alpha, times the object's tint.w.
+enum class AlphaMode : std::uint8_t {
+    Opaque,      // nothing
+    Masked,      // there where it reaches alpha_cutoff, not there elsewhere: leaves, fences
+    Transparent, // how much of what is behind is hidden: glass, smoke. Throws no shadow, and costs more: use it
+                 // sparingly
+};
 
 // What a surface is made of (metallic-roughness, as in glTF). A texture multiplies the number next to it.
 struct MaterialDesc {
@@ -18,6 +27,10 @@ struct MaterialDesc {
     float normal_strength = 1.0f;
     math::Vec3 emissive; // light it gives off, as seen; lights nothing else
     TextureId emissive_texture;
+    AlphaMode alpha_mode = AlphaMode::Opaque;
+    float opacity = 1.0f;
+    float alpha_cutoff = 0.5f; // of AlphaMode::Masked
+    bool two_sided = false;    // seen from behind, too: leaves, cloth
     std::string_view debug_name;
 };
 

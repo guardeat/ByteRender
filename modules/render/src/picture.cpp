@@ -34,10 +34,10 @@ SkyDraw sky_draw(const Camera& camera, float aspect, std::uint64_t sky) noexcept
             .up = camera.rotation * math::axis::y * half_height};
 }
 
-MeshCommands mesh_commands(const PictureContext& context, const DrawList& objects, const MeshPipelines& pipelines,
-                           std::uint64_t view) noexcept {
-    MeshCommands commands{.draws = objects.draws(), .view = view, .skinned_vertices = context.skinned_vertices};
-    for (std::uint32_t i = 0; i < k_mesh_variant_count; ++i) {
+MeshCommands mesh_commands(const PictureContext& context, std::span<const MeshDraw> draws,
+                           const MeshPipelines& pipelines, std::uint64_t view) noexcept {
+    MeshCommands commands{.draws = draws, .view = view, .skinned_vertices = context.skinned_vertices};
+    for (std::size_t i = 0; i < k_mesh_variant_count; ++i) {
         commands.pipelines[i] = pipelines[i];
     }
     return commands;
@@ -86,10 +86,13 @@ core::Result<void> Picture::add_shadow_passes(const PictureContext& context) {
     for (std::uint32_t i = 0; i < k_cascade_count; ++i) {
         const std::uint32_t volume = first_cascade_volume_ + i;
         const DrawList& casters = context.scene.draw_lists()[volume];
-        core::Result<std::uint64_t> view = context.buffers.write_view(
-            context.device, volume,
-            {.view_projection = (*cascades_)[i].world_to_shadow, .instance_lists = context.addresses.instance_lists},
-            casters);
+        core::Result<std::uint64_t> view =
+            context.buffers.write_view(context.device, volume,
+                                       {.view_projection = (*cascades_)[i].world_to_shadow,
+                                        .instance_lists = context.addresses.instance_lists,
+                                        .materials = context.addresses.materials,
+                                        .material_sampler = gpu::bindless_index(context.fixed.samplers.material)},
+                                       casters);
         if (!view) {
             return std::move(view).error();
         }
@@ -97,7 +100,7 @@ core::Result<void> Picture::add_shadow_passes(const PictureContext& context) {
         pass.map = map;
         pass.cascade = i;
         pass.resolution = context.fixed.shadow_resolution;
-        pass.casters = mesh_commands(context, casters, context.fixed.pipelines.shadow, *view);
+        pass.casters = mesh_commands(context, casters.solid_draws(), context.fixed.pipelines.shadow, *view);
         pass.skinned_buffer = context.skinned_buffer;
         context.graph.add_pass("sun shadows", pass);
         map = pass.map; // the first one created it
@@ -118,7 +121,8 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
                      .material_sampler = gpu::bindless_index(context.fixed.samplers.material),
                      .cascade_count = cascades_ ? k_cascade_count : 0,
                      .shadow_sampler = gpu::bindless_index(context.fixed.samplers.shadow),
-                     .near_depth = view_.camera.z_near};
+                     .near_depth = view_.camera.z_near,
+                     .sample_count = context.fixed.sample_count};
     lights_.build(context.frame, camera_volume_);
     if (lights_.dropped() > 0) {
         count_problem(context.problems, ProblemKind::TooManyLights, 0, lights_.dropped());
@@ -130,7 +134,8 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
     }
     scene_pass_.extent = extent_;
     scene_pass_.sample_count = context.fixed.sample_count;
-    scene_pass_.meshes = mesh_commands(context, objects, context.fixed.pipelines.mesh, *view);
+    scene_pass_.solid = mesh_commands(context, objects.solid_draws(), context.fixed.pipelines.mesh, *view);
+    scene_pass_.transparent = mesh_commands(context, objects.transparent_draws(), context.fixed.pipelines.mesh, *view);
     scene_pass_.background = context.frame.background;
     scene_pass_.sky.reset();
     if (context.frame.sky) {

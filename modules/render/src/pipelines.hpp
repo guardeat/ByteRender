@@ -10,12 +10,12 @@
 
 namespace bytee::render::detail {
 
-using MeshPipelines = std::array<gpu::GraphicsPipeline, k_mesh_variant_count>; // by MeshVariant
+using MeshPipelines = std::array<gpu::GraphicsPipeline, k_mesh_variant_count>; // by MeshVariant::index()
 
 // Every pipeline there will ever be.
 struct Pipelines {
     MeshPipelines mesh;
-    MeshPipelines shadow;
+    MeshPipelines shadow; // none for AlphaMode::Transparent
     gpu::GraphicsPipeline sky;
     gpu::GraphicsPipeline tone_map;
     gpu::GraphicsPipeline lines;

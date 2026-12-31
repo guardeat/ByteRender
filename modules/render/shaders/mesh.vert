@@ -11,6 +11,7 @@ layout(location = 2) out vec4 out_tangent;
 layout(location = 3) out vec2 out_uv;
 layout(location = 4) flat out vec4 out_tint;
 layout(location = 5) flat out uint out_material;
+layout(location = 6) flat out float out_mirrored;
 
 void main() {
     const Instance instance = visible_instance(gl_InstanceIndex);
@@ -25,5 +26,6 @@ void main() {
     out_uv = attributes.uv;
     out_tint = unpack_tint(instance.tint);
     out_material = instance.material;
+    out_mirrored = mirrored;
     gl_Position = pc.view.view_projection * vec4(out_position, 1.0);
 }

@@ -20,12 +20,14 @@ void ScenePass::setup(gpu::graph::PassBuilder& builder) {
 }
 
 void ScenePass::execute(gpu::graph::PassContext& context) {
-    record_meshes(context.commands(), meshes, shadow_map ? gpu::bindless_index(context.texture(*shadow_map)) : 0);
-    if (sky) { // last: most of it is hidden
+    const std::uint32_t shadows = shadow_map ? gpu::bindless_index(context.texture(*shadow_map)) : 0;
+    record_meshes(context.commands(), solid, shadows);
+    if (sky) { // after what hides most of it, before what it shines through
         context.commands().bind_pipeline(sky->pipeline);
         context.commands().push_constants(sky->draw);
         context.commands().draw(3);
     }
+    record_meshes(context.commands(), transparent, shadows);
 }
 
 } // namespace bytee::render::detail

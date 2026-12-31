@@ -22,7 +22,7 @@ void record_meshes(gpu::CommandList& commands, const MeshCommands& meshes, std::
         const MeshGeometry& geometry = draw.geometry;
         if (bound_variant != draw.variant) {
             bound_variant = draw.variant;
-            commands.bind_pipeline(meshes.pipelines[static_cast<std::size_t>(draw.variant)]);
+            commands.bind_pipeline(meshes.pipelines[draw.variant.index()]);
         }
         if (bound_buffers == nullptr || !share_buffers(*bound_buffers, geometry)) {
             bound_buffers = &geometry;

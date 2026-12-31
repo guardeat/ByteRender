@@ -14,6 +14,10 @@ namespace detail = bytee::render::detail;
 using detail::MeshVariant;
 
 namespace {
+constexpr MeshVariant k_mirrored{.sides = detail::DrawnSides::Back};
+} // namespace
+
+namespace {
 
 constexpr detail::CullVolume k_everything{
     .forward = {0.0f, 0.0f, 1.0f}, .sides = {.offset = 1e9f}, .top_and_bottom = {.offset = 1e9f}, .near_depth = -1e9f};
@@ -24,7 +28,7 @@ constexpr detail::CullVolume k_right_half{
 struct TestObject {
     float x = 0.0f;
     std::uint32_t mesh = 0;
-    MeshVariant variant = MeshVariant::Regular;
+    MeshVariant variant;
 };
 
 // A mesh is known by its first index here.
@@ -71,15 +75,15 @@ TEST_CASE("One draw per distinct mesh and variant, however many objects") {
     for (std::uint32_t i = 0; i < 1000; ++i) {
         objects.push_back({.x = 1.0f, .mesh = i % 5});
     }
-    objects.push_back({.x = 1.0f, .mesh = 2, .variant = MeshVariant::Mirrored});
+    objects.push_back({.x = 1.0f, .mesh = 2, .variant = k_mirrored});
     detail::SceneItems scene = make_scene(objects);
     detail::InstanceList instances;
     detail::DrawList list;
     list.cull(scene.items(), k_everything);
-    list.build(scene, instances, instance_of);
+    list.build(scene, k_everything, instances, instance_of);
     CHECK(list.draws().size() == 6);
     CHECK(objects_drawn(list, instances, objects).size() == objects.size());
-    CHECK(list.draws().back().variant == MeshVariant::Mirrored);
+    CHECK(list.draws().back().variant == k_mirrored);
 }
 
 TEST_CASE("Random scenes: every visible object is drawn once, by few changes of buffers") {
@@ -93,15 +97,15 @@ TEST_CASE("Random scenes: every visible object is drawn once, by few changes of 
         for (std::uint32_t i = pick(300); i > 0; --i) {
             objects.push_back({.x = pick(2) == 0 ? 1.0f : -1.0f,
                                .mesh = pick(20),
-                               .variant = pick(4) == 0 ? MeshVariant::Mirrored : MeshVariant::Regular});
+                               .variant = pick(4) == 0 ? k_mirrored : MeshVariant{}});
         }
         detail::SceneItems scene = make_scene(objects);
         instances.clear();
         right.cull(scene.items(), k_right_half);
-        right.build(scene, instances, instance_of);
+        right.build(scene, k_right_half, instances, instance_of);
         CHECK(instances.instances().size() == right.visible_instances().size()); // nothing else is sent to the GPU
         all.cull(scene.items(), k_everything);
-        all.build(scene, instances, instance_of);
+        all.build(scene, k_everything, instances, instance_of);
         CHECK(instances.instances().size() == objects.size()); // each once, though two views show some
 
         const auto drawn_right = objects_drawn(right, instances, objects);
@@ -111,8 +115,9 @@ TEST_CASE("Random scenes: every visible object is drawn once, by few changes of 
             CHECK(objects[object].x > 0.0f);
         }
         CHECK(objects_drawn(all, instances, objects).size() == objects.size());
-        CHECK(std::ranges::is_sorted(
-            all.draws(), {}, [](const detail::MeshDraw& draw) { return std::pair{draw.variant, draw.geometry.page}; }));
+        CHECK(std::ranges::is_sorted(all.draws(), {}, [](const detail::MeshDraw& draw) {
+            return std::pair{draw.variant.index(), draw.geometry.page};
+        }));
     }
 }
 
@@ -121,7 +126,41 @@ TEST_CASE("A scene without objects draws nothing") {
     detail::InstanceList instances;
     detail::DrawList list;
     list.cull(scene.items(), k_everything);
-    list.build(scene, instances, instance_of);
+    list.build(scene, k_everything, instances, instance_of);
     CHECK(list.draws().empty());
     CHECK(list.visible_instances().empty());
+}
+
+TEST_CASE("Transparent objects come after all others, from the farthest to the nearest") {
+    constexpr MeshVariant k_glass{.alpha = render::AlphaMode::Transparent};
+    const std::vector<TestObject> objects{
+        {.x = 1.0f, .mesh = 0, .variant = k_glass}, {.x = 5.0f, .mesh = 1},
+        {.x = 4.0f, .mesh = 0, .variant = k_glass}, {.x = 3.0f, .mesh = 0, .variant = k_glass},
+        {.x = 2.0f, .mesh = 2, .variant = k_glass}, {.x = 6.0f, .mesh = 0}};
+    detail::SceneItems scene = make_scene(objects);
+    detail::InstanceList instances;
+    detail::DrawList list;
+    list.cull(scene.items(), k_right_half);
+    list.build(scene, k_right_half, instances, instance_of);
+    CHECK(list.solid_draws().size() == 2);
+    REQUIRE(list.transparent_draws().size() == 3); // 4 and 3 are neighbors of the same mesh: one draw
+    std::vector<float> places;
+    for (const detail::MeshDraw& draw : list.transparent_draws()) {
+        for (const std::uint32_t instance :
+             list.visible_instances().subspan(draw.first_instance, draw.instance_count)) {
+            places.push_back(objects[instances.instances()[instance].material].x);
+        }
+    }
+    CHECK(places == std::vector{4.0f, 3.0f, 2.0f, 1.0f});
+    CHECK(objects_drawn(list, instances, objects).size() == objects.size());
+
+    detail::CullVolume sun = k_right_half; // light passes through
+    sun.shows_transparent = false;
+    scene = make_scene(objects); // the next frame
+    instances.clear();
+    list.cull(scene.items(), sun);
+    list.build(scene, sun, instances, instance_of);
+    CHECK(list.transparent_draws().empty());
+    CHECK(list.report().objects == 2);
+    CHECK(instances.instances().size() == 2);
 }

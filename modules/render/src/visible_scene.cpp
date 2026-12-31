@@ -58,7 +58,7 @@ void VisibleScene::find(const Frame& frame, std::span<const CullVolume> volumes,
     draw_lists_.resize(std::max(draw_lists_.size(), volumes.size()));
     for (std::size_t i = 0; i < volumes.size(); ++i) {
         draw_lists_[i].cull(items_.items(), volumes[i]);
-        draw_lists_[i].build(items_, instances_, instance_at);
+        draw_lists_[i].build(items_, volumes[i], instances_, instance_at);
     }
 }
 
@@ -76,7 +76,12 @@ void VisibleScene::collect_objects(std::span<const Object> objects, const AssetS
             count_problem(problems, ProblemKind::InvalidTransform, object.tag);
             continue;
         }
-        items_.add({.bounds = bounds, .object = i}, object.mesh.index(), variant_of(object.transform),
+        const Surface& surface = assets.materials().surface(assets.materials().slot(object.material));
+        if (!shows(surface, object.tint)) {
+            continue;
+        }
+        items_.add({.bounds = bounds, .object = i}, object.mesh.index(),
+                   variant_of(surface, is_mirrored(object.transform)),
                    [&] { return geometry_of(*mesh, assets.geometry()); });
     }
 }
@@ -106,7 +111,8 @@ void VisibleScene::collect_skinned_objects(const Frame& frame, std::span<const C
             count_problem(problems, ProblemKind::InvalidTransform, object.tag);
             continue;
         }
-        if (!any_shows(volumes, bounds)) {
+        const Surface& surface = assets.materials().surface(assets.materials().slot(object.material));
+        if (!shows(surface, object.tint) || !any_shows(volumes, bounds)) {
             continue;
         }
         MeshGeometry geometry = geometry_of(*mesh, assets.geometry());
@@ -125,7 +131,8 @@ void VisibleScene::collect_skinned_objects(const Frame& frame, std::span<const C
         geometry.vertices.reset(); // the skinned ones
         geometry.first_vertex = skinned_vertex_count_;
         skinned_vertex_count_ += vertex_count;
-        items_.add_alone({.bounds = bounds, .object = object_index}, variant_of(object.transform), geometry);
+        items_.add_alone({.bounds = bounds, .object = object_index}, variant_of(surface, is_mirrored(object.transform)),
+                         geometry);
     }
 }
 
@@ -145,8 +152,12 @@ void VisibleScene::collect_static_group(const StaticGroup& group, std::span<cons
                 count_problem(problems, ProblemKind::UnknownMesh, group.objects[i].tag);
                 continue;
             }
+            const Surface& surface = assets.materials().surface(item.material_slot);
+            if (surface.alpha == AlphaMode::Transparent && !shows(surface, group.objects[i].tint)) {
+                continue;
+            }
             items_.add({.bounds = item.bounds, .object = i, .instance = instance_ref(list, i)}, item.mesh.index(),
-                       item.variant, [&] { return geometry_of(*mesh, assets.geometry()); });
+                       variant_of(surface, item.mirrored), [&] { return geometry_of(*mesh, assets.geometry()); });
         }
     }
 }

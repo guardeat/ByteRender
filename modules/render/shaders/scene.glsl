@@ -24,6 +24,8 @@ struct Material {
     uint metallic_roughness_texture;
     uint normal_texture;
     uint emissive_texture;
+    float opacity;
+    float alpha_cutoff;
 };
 
 struct Cascade {
@@ -56,6 +58,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Vie
     uint shadow_sampler;
     float near_depth;
     uint light_count;
+    uint sample_count;
 };
 
 layout(push_constant, scalar) uniform PushConstants {

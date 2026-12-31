@@ -16,8 +16,9 @@ enum class Visibility : std::uint8_t {
     NotInFrame,
     UnknownMesh, // no mesh, or a removed one
     InvalidTransform,
-    WrongJointCount, // see ProblemKind
-    BehindCamera,    // or closer than Camera::z_near
+    WrongJointCount,  // see ProblemKind
+    FullyTransparent, // opacity 0
+    BehindCamera,     // or closer than Camera::z_near
     OutsideView,
     SmallerThanPixel, // also of size 0
 };

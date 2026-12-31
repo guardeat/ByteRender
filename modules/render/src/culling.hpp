@@ -29,6 +29,7 @@ struct CullVolume {
     // Spheres with a smaller radius cover less than a pixel. The sum of both parts.
     float min_radius = 0.0f;
     float min_radius_per_depth = 0.0f;
+    bool shows_transparent = true; // no: light passes through it
 };
 
 [[nodiscard]] CullVolume camera_volume(const Camera& camera, float aspect, std::uint32_t height_in_pixels) noexcept;

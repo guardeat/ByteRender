@@ -36,7 +36,8 @@ public:
     // Set for every draw.
     core::Extent3D extent;
     std::uint32_t sample_count = 1;
-    MeshCommands meshes;
+    MeshCommands solid;
+    MeshCommands transparent;
     std::optional<SkyCommands> sky; // none: the background
     math::Vec3 background;
     gpu::graph::BufferRef sky_light;

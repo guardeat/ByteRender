@@ -19,7 +19,7 @@ struct StaticItem {
     Sphere bounds; // in the world
     MeshId mesh;
     std::uint32_t material_slot = 0;
-    MeshVariant variant = MeshVariant::Regular;
+    bool mirrored = false;
 };
 
 // Objects close to each other: out of view or not, all at once.

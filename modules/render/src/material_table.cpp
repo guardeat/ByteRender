@@ -34,17 +34,25 @@ GpuMaterial to_gpu(const MaterialDesc& desc, const TexturePool& textures, const 
             .base_color_texture = texture_index(desc.base_color_texture, textures, defaults.white),
             .metallic_roughness_texture = texture_index(desc.metallic_roughness_texture, textures, defaults.white),
             .normal_texture = texture_index(desc.normal_texture, textures, defaults.flat_normal),
-            .emissive_texture = texture_index(desc.emissive_texture, textures, defaults.white)};
+            .emissive_texture = texture_index(desc.emissive_texture, textures, defaults.white),
+            .opacity = desc.opacity,
+            .alpha_cutoff = desc.alpha_cutoff};
+}
+
+Surface surface_of(const MaterialDesc& desc) noexcept {
+    return {.alpha = desc.alpha_mode, .two_sided = desc.two_sided, .opacity = desc.opacity};
 }
 
 } // namespace
 
 core::Result<void> validate(const MaterialDesc& desc) {
     if (!is_color(desc.base_color) || !is_color(desc.emissive) || !is_fraction(desc.metallic) ||
-        !is_fraction(desc.roughness) || !std::isfinite(desc.normal_strength)) {
-        return core::make_error(core::ErrorCode::InvalidArgument,
-                                "material '{}': a negative color, or metallic or roughness outside 0 to 1",
-                                desc.debug_name);
+        !is_fraction(desc.roughness) || !is_fraction(desc.opacity) || !is_fraction(desc.alpha_cutoff) ||
+        !std::isfinite(desc.normal_strength)) {
+        return core::make_error(
+            core::ErrorCode::InvalidArgument,
+            "material '{}': a negative color, or metallic, roughness, opacity or alpha_cutoff outside 0 to 1",
+            desc.debug_name);
     }
     return {};
 }
@@ -63,6 +71,7 @@ MaterialId MaterialTable::add(const MaterialDesc& desc, const TexturePool& textu
         material.desc.debug_name = {}; // the caller's text; nothing here outlives it
         material.slot = take_slot();
         write(material.slot, to_gpu(desc, textures, defaults));
+        slots_[material.slot].surface = surface_of(desc);
     }
     return id;
 }
@@ -73,6 +82,7 @@ void MaterialTable::set(MaterialId id, const MaterialDesc& desc, const TexturePo
         material->desc = desc;
         material->desc.debug_name = {};
         write(material->slot, to_gpu(desc, textures, defaults));
+        slots_[material->slot].surface = surface_of(desc);
     }
 }
 
@@ -81,6 +91,7 @@ void MaterialTable::remove(MaterialId id) {
         const std::uint32_t slot = material->slot;
         materials_.remove(id);
         slots_[slot].has_material = false;
+        slots_[slot].surface = {};
         write(slot, gpu_materials_[k_plain_material]);
         free_slot_if_unused(slot);
     }

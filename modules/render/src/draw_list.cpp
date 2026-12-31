@@ -30,27 +30,54 @@ void DrawList::cull(std::span<const SceneItem> items, const CullVolume& volume) 
     visible_count_ = count;
 }
 
-void DrawList::make_draws(const SceneItems& scene) {
+void DrawList::make_solid_draws(const SceneItems& scene, const CullVolume& volume) {
     next_place_.assign(scene.batches().size(), 0);
+    transparent_items_.clear();
     for (const std::uint32_t index : std::span{visible_items_}.first(visible_count_)) {
-        ++next_place_[scene.items()[index].batch];
+        const SceneItem& item = scene.items()[index];
+        if (!scene.is_transparent(item)) {
+            ++next_place_[item.batch];
+        } else if (volume.shows_transparent) {
+            transparent_items_.push_back(
+                {.depth = math::dot(item.bounds.center - volume.origin, volume.forward), .item = index});
+        }
     }
     draws_.clear();
-    std::uint32_t first = 0;
+    instance_count_ = 0;
     for (const std::uint32_t batch : scene.draw_order()) {
-        const std::uint32_t count = std::exchange(next_place_[batch], first);
-        if (count > 0) {
-            draws_.push_back({.geometry = scene.batches()[batch].geometry,
-                              .variant = scene.batches()[batch].variant,
-                              .first_instance = first,
-                              .instance_count = count});
+        const std::uint32_t count = std::exchange(next_place_[batch], instance_count_);
+        add_draw(scene.batches()[batch], count);
+    }
+    solid_draw_count_ = static_cast<std::uint32_t>(draws_.size());
+}
+
+void DrawList::make_transparent_draws(const SceneItems& scene) {
+    std::ranges::sort(transparent_items_, [](const TransparentItem& a, const TransparentItem& b) {
+        return a.depth != b.depth ? a.depth > b.depth : a.item < b.item;
+    });
+    for (std::size_t first = 0; first < transparent_items_.size();) {
+        const std::uint32_t batch = scene.items()[transparent_items_[first].item].batch;
+        std::size_t end = first + 1;
+        while (end < transparent_items_.size() && scene.items()[transparent_items_[end].item].batch == batch) {
+            ++end;
         }
-        first += count;
+        add_draw(scene.batches()[batch], static_cast<std::uint32_t>(end - first));
+        first = end;
+    }
+}
+
+void DrawList::add_draw(const Batch& batch, std::uint32_t instance_count) {
+    if (instance_count > 0) {
+        draws_.push_back({.geometry = batch.geometry,
+                          .variant = batch.variant,
+                          .first_instance = instance_count_,
+                          .instance_count = instance_count});
+        instance_count_ += instance_count;
     }
 }
 
 ViewReport DrawList::report() const noexcept {
-    ViewReport report{.objects = visible_count_, .draw_calls = static_cast<std::uint32_t>(draws_.size())};
+    ViewReport report{.objects = instance_count_, .draw_calls = static_cast<std::uint32_t>(draws_.size())};
     for (const MeshDraw& draw : draws_) {
         report.triangles += std::uint64_t{draw.geometry.index_count / 3} * draw.instance_count;
     }

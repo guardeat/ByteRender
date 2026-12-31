@@ -13,7 +13,7 @@ struct Object {
     MeshId mesh;
     MaterialId material; // none: plain grey
     math::Transform transform;
-    math::Vec4 tint{1.0f, 1.0f, 1.0f, 1.0f}; // multiplies the base color; linear, 0 to 1
+    math::Vec4 tint{1.0f, 1.0f, 1.0f, 1.0f}; // multiplies base color and opacity; linear, 0 to 1
     std::uint64_t tag = 0;                   // the caller's own name for it; only ever handed back
 };
 

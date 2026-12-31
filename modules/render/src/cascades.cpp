@@ -70,7 +70,8 @@ Cascade fit(const SunAxes& axes, const Sphere& slice, std::uint32_t resolution) 
                        .sides = {.offset = half_size},
                        .top_and_bottom = {.offset = half_size},
                        .near_depth = -half_size,
-                       .min_radius = 0.5f * texel};
+                       .min_radius = 0.5f * texel,
+                       .shows_transparent = false};
     return cascade;
 }
 

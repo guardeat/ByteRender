@@ -27,7 +27,7 @@ struct SceneItem {
 // Objects that are drawn with one command.
 struct Batch {
     MeshGeometry geometry;
-    MeshVariant variant = MeshVariant::Regular;
+    MeshVariant variant;
 };
 
 // The objects of a frame, and which of them can be drawn together.
@@ -68,6 +68,9 @@ public:
     [[nodiscard]] std::span<SceneItem> items() noexcept { return items_; }
     [[nodiscard]] std::span<const SceneItem> items() const noexcept { return items_; }
     [[nodiscard]] std::span<const Batch> batches() const noexcept { return batches_; }
+    [[nodiscard]] bool is_transparent(const SceneItem& item) const noexcept {
+        return batches_[item.batch].variant.alpha == AlphaMode::Transparent;
+    }
     [[nodiscard]] std::span<const std::uint32_t> draw_order() const noexcept { return draw_order_; } // batches
 
 private:
@@ -76,7 +79,7 @@ private:
         return static_cast<std::uint32_t>(batches_.size() - 1);
     }
     [[nodiscard]] BatchEntry& batch_entry(std::uint32_t mesh_slot, MeshVariant variant) {
-        const std::size_t key = std::size_t{mesh_slot} * k_mesh_variant_count + static_cast<std::size_t>(variant);
+        const std::size_t key = std::size_t{mesh_slot} * k_mesh_variant_count + variant.index();
         if (batch_of_mesh_.size() <= key) {
             batch_of_mesh_.resize(std::max(key + 1, batch_of_mesh_.size() * 2));
         }

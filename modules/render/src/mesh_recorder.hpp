@@ -11,7 +11,7 @@
 
 namespace bytee::render::detail {
 
-using MeshPipelineHandles = std::array<gpu::GraphicsPipelineHandle, k_mesh_variant_count>; // by MeshVariant
+using MeshPipelineHandles = std::array<gpu::GraphicsPipelineHandle, k_mesh_variant_count>; // by MeshVariant::index()
 
 // The meshes one pass draws.
 struct MeshCommands {

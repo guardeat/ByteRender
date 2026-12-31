@@ -91,7 +91,13 @@ shadow cascades and the color pass would otherwise skin five times, and every pi
 
 **All pipelines are made by `create_renderer()`.** A material is numbers in a buffer, not a shader: there are no variants to
 compile later, so the game never stutters over a new material. Pipelines differ only where the GPU demands it: opaque,
-masked, blended, each one- or two-sided; depth only; sky; lines; tone mapping.
+masked, transparent, each showing fronts, backs (mirrored objects) or both; depth only; sky; lines; tone mapping.
+
+**Three alpha modes.** *Masked* surfaces (leaves, fences) are there or not, need no sorting, throw shadows with holes, and get
+smooth edges from MSAA (alpha to coverage). *Transparent* ones are drawn last, each view's from the farthest to the nearest
+object, neighbors of the same mesh in one draw; they throw no shadow. Sorting is per object: panes that cross each other
+show in one order. What opacity 0 hides completely is not drawn at all. A static group asks its materials every frame, so
+`set_material()` may change the alpha mode of what is already in it.
 
 ## 6. Drawing much with little
 - **One draw per distinct mesh, not per object** (instancing, always on). The material is part of the instance, not of the

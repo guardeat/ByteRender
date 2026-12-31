@@ -26,6 +26,9 @@ Visibility explain_object(const Object& object, std::optional<std::span<const ma
     if (!detail::is_finite(bounds)) {
         return Visibility::InvalidTransform;
     }
+    if (!detail::shows(assets.materials().surface(assets.materials().slot(object.material)), object.tint)) {
+        return Visibility::FullyTransparent;
+    }
     const detail::SphereTest test = detail::test_sphere(volume, bounds);
     if (!test.in_front) {
         return Visibility::BehindCamera;
@@ -76,6 +79,7 @@ std::string_view to_string(Visibility visibility) noexcept {
     case Visibility::UnknownMesh: return "it has no mesh, or a removed one";
     case Visibility::InvalidTransform: return "its transform is not finite";
     case Visibility::WrongJointCount: return "it is posed, but its mesh has no skin or one of more joints";
+    case Visibility::FullyTransparent: return "fully transparent";
     case Visibility::BehindCamera: return "behind the camera";
     case Visibility::OutsideView: return "outside the view";
     case Visibility::SmallerThanPixel: return "smaller than a pixel";

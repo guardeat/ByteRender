@@ -209,7 +209,7 @@ core::Result<StaticGroup> AssetStore::prepare_static_group(std::span<const Objec
     group.items.reserve(objects.size());
     for (const Object& object : group.objects) {
         group.items.push_back(
-            {.bounds = bounds_of(object), .mesh = object.mesh, .variant = variant_of(object.transform)});
+            {.bounds = bounds_of(object), .mesh = object.mesh, .mirrored = is_mirrored(object.transform)});
     }
     return group;
 }

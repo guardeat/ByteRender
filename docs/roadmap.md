@@ -21,7 +21,7 @@ commit. Features are validated by headless image tests first.
 - [x] **Step 9 — Sun shadows.** Four stable cascades.
 - [x] **Step 10 — Sky and ambient light.** Both from the sun's direction, or from a panorama.
 - [x] **Step 11 — Many lights.** Point and spot lights in cells; GPU timestamps in ByteGPU (own commit there) to measure.
-- [ ] **Step 12 — Masked and transparent materials.**
+- [x] **Step 12 — Masked and transparent materials.** Two-sided ones, too.
 
 ## Phase 3 — Using it for real
 - [ ] **Step 13 — glTF.** `bytee::render_gltf`: whole models in one call.
