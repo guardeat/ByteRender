@@ -4,11 +4,15 @@ add_library(bytee_render STATIC
     src/asset_store.cpp
     src/assets.cpp
     src/camera.cpp
+    src/capture.cpp
+    src/capture_loader.cpp
+    src/capture_writer.cpp
     src/cascades.cpp
     src/color.cpp
     src/culling.cpp
     src/draw_list.cpp
     src/explain.cpp
+    src/file.cpp
     src/fixed_resources.cpp
     src/frame.cpp
     src/frame_buffers.cpp
@@ -19,9 +23,11 @@ add_library(bytee_render STATIC
     src/material_table.cpp
     src/mesh_data.cpp
     src/mesh_recorder.cpp
+    src/packed_mesh.cpp
     src/picture.cpp
     src/pipelines.cpp
     src/range_allocator.cpp
+    src/read_back.cpp
     src/renderer.cpp
     src/renderer_state.cpp
     src/report.cpp

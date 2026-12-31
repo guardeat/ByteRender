@@ -14,13 +14,13 @@ namespace bytee::render::detail {
 namespace {
 
 core::Result<void> upload(gpu::Device& device, const GeometryStore::Page& page, const GeometryRange& range,
-                          const PackedVertices& vertices, std::span<const std::uint32_t> indices) {
+                          const PackedMesh& mesh) {
     BYTEE_TRY(device.upload(page.positions, std::uint64_t{range.vertices.first} * sizeof(math::Vec3),
-                            std::as_bytes(std::span{vertices.positions})));
+                            std::as_bytes(std::span{mesh.vertices.positions})));
     BYTEE_TRY(device.upload(page.attributes, std::uint64_t{range.vertices.first} * sizeof(GpuVertexAttributes),
-                            std::as_bytes(std::span{vertices.attributes})));
+                            std::as_bytes(std::span{mesh.vertices.attributes})));
     BYTEE_TRY(device.upload(page.indices, std::uint64_t{range.indices.first} * sizeof(std::uint32_t),
-                            std::as_bytes(indices)));
+                            std::as_bytes(std::span{mesh.indices})));
     return {};
 }
 
@@ -33,18 +33,17 @@ core::Result<gpu::Texture> create_pixel(gpu::Device& device, const std::array<st
                                    .debug_name = name});
 }
 
-core::Result<MeshSkin> create_skin(gpu::Device& device, const MeshDesc& desc) {
-    const std::vector<GpuSkinVertex> vertices = pack_skin(desc.skin);
-    core::Result<gpu::Buffer> buffer =
-        device.create_buffer({.size = vertices.size() * sizeof(GpuSkinVertex),
-                              .usage = gpu::BufferUsage::Storage | gpu::BufferUsage::CopyDst,
-                              .debug_name = "mesh skin"});
+core::Result<MeshSkin> create_skin(gpu::Device& device, const PackedSkin& skin) {
+    core::Result<gpu::Buffer> buffer = device.create_buffer(
+        {.size = skin.vertices.size() * sizeof(GpuSkinVertex),
+         .usage = gpu::BufferUsage::Storage | gpu::BufferUsage::CopyDst | gpu::BufferUsage::CopySrc,
+         .debug_name = "mesh skin"});
     if (!buffer) {
         return std::move(buffer).error();
     }
-    BYTEE_TRY(device.upload(*buffer, 0, std::as_bytes(std::span{vertices})));
+    BYTEE_TRY(device.upload(*buffer, 0, std::as_bytes(std::span{skin.vertices})));
     const std::uint64_t address = device.info(*buffer).device_address;
-    return MeshSkin{.vertices = std::move(*buffer), .address = address, .joint_bounds = compute_joint_bounds(desc)};
+    return MeshSkin{.vertices = std::move(*buffer), .address = address, .joint_bounds = skin.joint_bounds};
 }
 
 } // namespace
@@ -62,18 +61,20 @@ AssetStore::AssetStore(gpu::Device& device, DefaultTextures default_textures, co
 
 core::Result<MeshId> AssetStore::add_mesh(const MeshDesc& desc) {
     BYTEE_TRY(validate(desc));
-    const PackedVertices vertices = pack(desc);
-    const Sphere bounds = bounding_sphere(vertices.positions);
+    return add_mesh(pack_mesh(desc), desc.debug_name);
+}
+
+core::Result<MeshId> AssetStore::add_mesh(const PackedMesh& mesh, std::string_view name) {
     std::optional<MeshSkin> skin;
-    if (!desc.skin.empty()) {
-        core::Result<MeshSkin> created = create_skin(device_, desc);
+    if (mesh.skin) {
+        core::Result<MeshSkin> created = create_skin(device_, *mesh.skin);
         if (!created) {
             return std::move(created).error();
         }
         skin = std::move(*created);
     }
-    core::Result<GeometryRange> range = allocate_geometry(static_cast<std::uint32_t>(desc.vertices.size()),
-                                                          static_cast<std::uint32_t>(desc.indices.size()));
+    core::Result<GeometryRange> range = allocate_geometry(static_cast<std::uint32_t>(mesh.vertices.positions.size()),
+                                                          static_cast<std::uint32_t>(mesh.indices.size()));
     if (!range) {
         return std::move(range).error();
     }
@@ -83,16 +84,16 @@ core::Result<MeshId> AssetStore::add_mesh(const MeshDesc& desc) {
         const std::scoped_lock lock{mutex_};
         page = &geometry_.page(range->page);
     }
-    if (core::Result<void> uploaded = upload(device_, *page, *range, vertices, desc.indices); !uploaded) {
+    if (core::Result<void> uploaded = upload(device_, *page, *range, mesh); !uploaded) {
         free_geometry(*range);
         return std::move(uploaded).error();
     }
     const std::scoped_lock lock{mutex_};
-    const MeshId id = meshes_.insert(Mesh{.geometry = *range, .bounds = bounds, .skin = std::move(skin)});
+    const MeshId id = meshes_.insert(Mesh{.geometry = *range, .bounds = mesh.bounds, .skin = std::move(skin)});
     if (!id.is_valid()) {
         geometry_.free(*range);
-        return core::make_error(core::ErrorCode::LimitExceeded, "mesh '{}': there are already {} meshes",
-                                desc.debug_name, meshes_.capacity());
+        return core::make_error(core::ErrorCode::LimitExceeded, "mesh '{}': there are already {} meshes", name,
+                                meshes_.capacity());
     }
     return id;
 }
@@ -112,7 +113,12 @@ core::Result<TextureId> AssetStore::add_texture(const TextureDesc& desc) {
 }
 
 core::Result<SkyTextureId> AssetStore::add_sky_texture(const SkyTextureDesc& desc) {
-    core::Result<gpu::Texture> texture = upload_texture(device_, desc);
+    BYTEE_TRY(validate(desc));
+    return add_sky_texture(to_cube(desc), desc.debug_name);
+}
+
+core::Result<SkyTextureId> AssetStore::add_sky_texture(const SkyCube& cube, std::string_view name) {
+    core::Result<gpu::Texture> texture = upload_texture(device_, cube, name);
     if (!texture) {
         return std::move(texture).error();
     }
@@ -120,7 +126,7 @@ core::Result<SkyTextureId> AssetStore::add_sky_texture(const SkyTextureDesc& des
     const SkyTextureId id = sky_textures_.insert(std::move(*texture));
     if (!id.is_valid()) {
         return core::make_error(core::ErrorCode::LimitExceeded, "sky texture '{}': there are already {} sky textures",
-                                desc.debug_name, sky_textures_.capacity());
+                                name, sky_textures_.capacity());
     }
     return id;
 }

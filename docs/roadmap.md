@@ -25,7 +25,7 @@ commit. Features are validated by headless image tests first.
 
 ## Phase 3 — Using it for real
 - [x] **Step 13 — glTF.** `bytee::render_gltf`: whole models in one call.
-- [ ] **Step 14 — Captures.** `save_capture()`, `load_capture()`, a viewer sample.
+- [x] **Step 14 — Captures.** `save_capture()`, `load_capture()`, a viewer sample.
 - [ ] **Step 15 — Several threads.** Loading while drawing, ids usable before their data has arrived, culling through the
   caller's `parallel_for`. TSan tests.
 

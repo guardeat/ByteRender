@@ -8,11 +8,6 @@ namespace bytee::render::detail {
 
 namespace {
 
-struct Box {
-    math::Vec3 low;
-    math::Vec3 high;
-};
-
 // How much a matrix can stretch a distance, at most.
 float max_scale(const math::Mat4& matrix) noexcept {
     const auto column = [&matrix](std::size_t i) {

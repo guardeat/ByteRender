@@ -12,6 +12,7 @@
 #include <bytee/render/texture.hpp>
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -25,6 +26,8 @@ class AssetStore;
 class Renderer;
 struct RendererDesc;
 struct Camera;
+struct Capture;
+struct CaptureView;
 class Frame;
 enum class Visibility : std::uint8_t;
 
@@ -76,6 +79,10 @@ private:
     friend core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);
     friend Visibility explain(const Assets& assets, const Frame& frame, const Camera& camera, core::Extent2D picture,
                               std::uint64_t tag);
+
+    friend core::Result<void> save_capture(const std::filesystem::path& file, const Assets& assets, const Frame& frame,
+                                           std::span<const CaptureView> views);
+    friend core::Result<Capture> load_capture(Assets& assets, const std::filesystem::path& file);
 
     explicit Assets(std::unique_ptr<detail::AssetStore> store) noexcept;
 };

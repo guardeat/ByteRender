@@ -166,6 +166,13 @@ problems (unknown ids, transforms with NaN, too many lights); the library never 
 Because a frame is data, `save_capture()` can write it with the meshes, textures and materials it uses. A wrong or slow
 picture becomes a file: opened in a viewer, attached to a bug report, or drawn again by a test. It is also how the benchmarks
 get realistic frames.
+```cpp
+render::save_capture("wrong.capture", assets, frame, views);      // from the running game
+const auto capture = render::load_capture(assets, "wrong.capture");   // elsewhere: capture->frame, capture->views
+```
+The file holds what the GPU has, not what was once given to `Assets`, so the frame looks exactly the same (tested pixel by
+pixel, in another renderer). Reading and writing go through one description of the format. It is a tool's format: each
+version of the library reads only its own. Broken files are refused (tested by cutting and changing them).
 
 ## 10. What ByteGPU needs first
 Each its own commit there, made in the step that needs it.

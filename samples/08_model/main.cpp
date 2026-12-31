@@ -1,16 +1,13 @@
 // A model from a glTF file, turning under the sun: `08_model [--model file.glb]`. Sized and placed to fill the picture.
 
+#include "options.hpp"
 #include "sample.hpp"
 
 #include <bytee/render/gltf/model.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
-#include <optional>
-#include <string_view>
 #include <utility>
-#include <vector>
 
 namespace core = bytee::core;
 namespace math = bytee::math;
@@ -69,17 +66,6 @@ public:
 } // namespace
 
 int main(int argc, char** argv) {
-    std::filesystem::path file = SAMPLE_MODEL;
-    std::vector<char*> arguments{argv, argv + argc};
-    for (std::size_t i = 1; i + 1 < arguments.size(); ++i) {
-        if (std::string_view{arguments[i]} == "--model") {
-            file = arguments[i + 1];
-            arguments.erase(arguments.begin() + static_cast<std::ptrdiff_t>(i),
-                            arguments.begin() + static_cast<std::ptrdiff_t>(i) + 2);
-            break;
-        }
-    }
-    ModelScene scene{file};
-    return bytee::samples::run_sample("ByteRender: a model", scene, static_cast<int>(arguments.size()),
-                                      arguments.data());
+    ModelScene scene{bytee::samples::find_option(argc, argv, "--model").value_or(SAMPLE_MODEL)};
+    return bytee::samples::run_sample("ByteRender: a model", scene, argc, argv);
 }

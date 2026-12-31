@@ -2,8 +2,10 @@
 
 #include "geometry_store.hpp"
 #include "material_table.hpp"
+#include "packed_mesh.hpp"
 #include "retire_queue.hpp"
 #include "skinning.hpp"
+#include "sky_cube.hpp"
 #include "static_group.hpp"
 
 #include <bytee/core/pool.hpp>
@@ -16,6 +18,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <string_view>
 
 namespace bytee::render::detail {
 
@@ -67,6 +70,7 @@ public:
         [[nodiscard]] const StaticGroup* static_group(StaticGroupId id) const noexcept {
             return store_.static_groups_.try_get(id);
         }
+        [[nodiscard]] const gpu::Texture* texture(TextureId id) const noexcept { return store_.textures_.try_get(id); }
         [[nodiscard]] const gpu::Texture* sky_texture(SkyTextureId id) const noexcept {
             return store_.sky_textures_.try_get(id);
         }
@@ -77,9 +81,13 @@ public:
     AssetStore(gpu::Device& device, DefaultTextures default_textures, const AssetLimits& limits,
                std::uint32_t frames_in_flight);
 
+    [[nodiscard]] gpu::Device& device() const noexcept { return device_; }
+
     [[nodiscard]] core::Result<MeshId> add_mesh(const MeshDesc& desc);
+    [[nodiscard]] core::Result<MeshId> add_mesh(const PackedMesh& mesh, std::string_view name); // valid
     [[nodiscard]] core::Result<TextureId> add_texture(const TextureDesc& desc);
     [[nodiscard]] core::Result<SkyTextureId> add_sky_texture(const SkyTextureDesc& desc);
+    [[nodiscard]] core::Result<SkyTextureId> add_sky_texture(const SkyCube& cube, std::string_view name);
     [[nodiscard]] core::Result<MaterialId> add_material(const MaterialDesc& desc);
     [[nodiscard]] core::Result<void> set_material(MaterialId material, const MaterialDesc& desc);
     [[nodiscard]] core::Result<StaticGroupId> add_static_group(std::span<const Object> objects);

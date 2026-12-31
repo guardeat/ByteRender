@@ -1,7 +1,5 @@
 #include "texture_upload.hpp"
 
-#include "sky_cube.hpp"
-
 #include <bytee/gpu/cube.hpp>
 #include <bytee/gpu/format.hpp>
 
@@ -18,15 +16,6 @@ core::Result<void> validate(const TextureDesc& desc) {
     const std::uint64_t expected = std::uint64_t{desc.width} * desc.height * 4;
     if (expected == 0 || desc.pixels.size() != expected) {
         return core::make_error(core::ErrorCode::InvalidArgument, "texture '{}': {} bytes are not {} x {} RGBA pixels",
-                                desc.debug_name, desc.pixels.size(), desc.width, desc.height);
-    }
-    return {};
-}
-
-core::Result<void> validate(const SkyTextureDesc& desc) {
-    const std::uint64_t expected = std::uint64_t{desc.width} * desc.height;
-    if (expected == 0 || desc.pixels.size() != expected) {
-        return core::make_error(core::ErrorCode::InvalidArgument, "sky texture '{}': {} colors are not {} x {} pixels",
                                 desc.debug_name, desc.pixels.size(), desc.width, desc.height);
     }
     return {};
@@ -73,9 +62,20 @@ core::Result<gpu::Texture> upload_texture(gpu::Device& device, const TextureDesc
         desc.pixels);
 }
 
-core::Result<gpu::Texture> upload_texture(gpu::Device& device, const SkyTextureDesc& desc) {
-    BYTEE_TRY(validate(desc));
-    const SkyCube cube = to_cube(desc);
+core::Result<void> validate(const SkyTextureDesc& desc) {
+    const std::uint64_t expected = std::uint64_t{desc.width} * desc.height;
+    if (expected == 0 || desc.pixels.size() != expected) {
+        return core::make_error(core::ErrorCode::InvalidArgument, "sky texture '{}': {} colors are not {} x {} pixels",
+                                desc.debug_name, desc.pixels.size(), desc.width, desc.height);
+    }
+    return {};
+}
+
+core::Result<gpu::Texture> upload_texture(gpu::Device& device, const SkyCube& cube, std::string_view name) {
+    const std::uint64_t expected = std::uint64_t{cube.size} * cube.size * gpu::k_cube_face_count;
+    if (expected == 0 || cube.pixels.size() != expected) {
+        return core::make_error(core::ErrorCode::InvalidArgument, "sky texture '{}': its faces are incomplete", name);
+    }
     const core::Extent3D extent{.width = cube.size, .height = cube.size};
     return create_with_mips(device,
                             {.dimension = gpu::TextureDimension::TextureCube,
@@ -83,7 +83,7 @@ core::Result<gpu::Texture> upload_texture(gpu::Device& device, const SkyTextureD
                              .mip_levels = gpu::full_mip_count(extent),
                              .array_layers = gpu::k_cube_face_count,
                              .format = gpu::Format::RGBA16Float,
-                             .debug_name = desc.debug_name},
+                             .debug_name = name},
                             std::as_bytes(std::span{cube.pixels}));
 }
 

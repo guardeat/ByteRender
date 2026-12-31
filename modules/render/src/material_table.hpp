@@ -60,6 +60,7 @@ public:
     [[nodiscard]] std::uint32_t capacity() const noexcept { return materials_.capacity(); }
     [[nodiscard]] std::uint32_t
     slot(MaterialId id) const noexcept; // of no material, or a removed one: k_plain_material
+    [[nodiscard]] const MaterialDesc* find(MaterialId id) const noexcept; // nullptr: there is none
     [[nodiscard]] const Surface& surface(std::uint32_t slot) const noexcept { return slots_[slot].surface; }
     void add_static_user(std::uint32_t slot) { ++slots_[slot].static_users; }
     void remove_static_user(std::uint32_t slot);

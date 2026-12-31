@@ -16,21 +16,21 @@ constexpr std::uint32_t k_page_indices = 1u << 20;
 core::Result<GeometryStore::Page> create_page(gpu::Device& device, std::uint32_t vertices, std::uint32_t indices) {
     using enum gpu::BufferUsage;
     core::Result<gpu::Buffer> positions = device.create_buffer({.size = std::uint64_t{vertices} * sizeof(math::Vec3),
-                                                                .usage = Storage | CopyDst,
+                                                                .usage = Storage | CopyDst | CopySrc,
                                                                 .debug_name = "mesh positions"});
     if (!positions) {
         return std::move(positions).error();
     }
     core::Result<gpu::Buffer> attributes =
         device.create_buffer({.size = std::uint64_t{vertices} * sizeof(GpuVertexAttributes),
-                              .usage = Storage | CopyDst,
+                              .usage = Storage | CopyDst | CopySrc,
                               .debug_name = "mesh attributes"});
     if (!attributes) {
         return std::move(attributes).error();
     }
     core::Result<gpu::Buffer> index_buffer =
         device.create_buffer({.size = std::uint64_t{indices} * sizeof(std::uint32_t),
-                              .usage = Index | CopyDst,
+                              .usage = Index | CopyDst | CopySrc,
                               .debug_name = "mesh indices"});
     if (!index_buffer) {
         return std::move(index_buffer).error();

@@ -117,6 +117,11 @@ std::uint32_t MaterialTable::slot(MaterialId id) const noexcept {
     return material != nullptr ? material->slot : k_plain_material;
 }
 
+const MaterialDesc* MaterialTable::find(MaterialId id) const noexcept {
+    const Material* material = materials_.try_get(id);
+    return material != nullptr ? &material->desc : nullptr;
+}
+
 void MaterialTable::remove_static_user(std::uint32_t slot) {
     --slots_[slot].static_users;
     free_slot_if_unused(slot);

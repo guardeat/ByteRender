@@ -1,12 +1,12 @@
 #include "gltf_file.hpp"
 
+#include <bytee/render/detail/file.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 namespace bytee::render::gltf::detail {
@@ -29,21 +29,6 @@ std::string_view problem_of(cgltf_result result) noexcept {
     case cgltf_result_out_of_memory: return "out of memory";
     default: return "it breaks the glTF rules";
     }
-}
-
-core::Result<std::vector<std::byte>> read_file(const std::filesystem::path& path) {
-    std::error_code error;
-    const std::uintmax_t size = std::filesystem::file_size(path, error);
-    std::ifstream stream{path, std::ios::binary};
-    if (error || !stream) {
-        return core::make_error(core::ErrorCode::IoError, "cannot open '{}'", path.string());
-    }
-    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
-    stream.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size));
-    if (!stream) {
-        return core::make_error(core::ErrorCode::IoError, "cannot read '{}'", path.string());
-    }
-    return bytes;
 }
 
 // "data:<type>;base64,<text>"
@@ -72,7 +57,7 @@ core::Result<std::vector<std::byte>> decode_data_uri(std::string_view uri) {
 } // namespace
 
 core::Result<GltfFile> GltfFile::open(const std::filesystem::path& path) {
-    core::Result<std::vector<std::byte>> bytes = read_file(path);
+    core::Result<std::vector<std::byte>> bytes = render::detail::read_file(path);
     if (!bytes) {
         return std::move(bytes).error();
     }
@@ -166,7 +151,7 @@ core::Result<std::vector<std::byte>> GltfFile::resolve(const char* uri) const {
     }
     std::string path{uri};
     path.resize(cgltf_decode_uri(path.data())); // %20 and the like
-    return read_file(*directory_ / std::filesystem::path{std::u8string{path.begin(), path.end()}});
+    return render::detail::read_file(*directory_ / std::filesystem::path{std::u8string{path.begin(), path.end()}});
 }
 
 } // namespace bytee::render::gltf::detail
