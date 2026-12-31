@@ -19,4 +19,10 @@ struct Sphere {
             .radius = sphere.radius * math::max(scale.x, math::max(scale.y, scale.z))};
 }
 
+// From the lowest to the highest corner.
+struct Box {
+    math::Vec3 low;
+    math::Vec3 high;
+};
+
 } // namespace bytee::render

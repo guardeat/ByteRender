@@ -41,6 +41,16 @@ bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::tests::shade
     SOURCES shaders/fullscreen.vert shaders/solid.frag
 )
 
+if(TARGET bytee::render_gltf)
+    bytee_render_add_test_executable(bytee_render_gltf_tests
+        SOURCES gltf/test_gltf_mesh.cpp gltf/test_model.cpp
+        LIBRARIES bytee::render_gltf bytee_render_gltf_readers
+        LABELS gpu
+    )
+    target_include_directories(bytee_render_gltf_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/image" "${PROJECT_SOURCE_DIR}/modules/gltf/src")
+    target_include_directories(bytee_render_gltf_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
+endif()
+
 # Zero-allocation tests replace the global operator new (allocation/counting_allocator.cpp), so they are a program of their
 # own.
 bytee_render_add_test_executable(bytee_render_allocation_tests

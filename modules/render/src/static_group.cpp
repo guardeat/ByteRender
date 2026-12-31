@@ -6,11 +6,6 @@ namespace bytee::render::detail {
 
 namespace {
 
-struct Box {
-    math::Vec3 low;
-    math::Vec3 high;
-};
-
 Box box_of_centers(std::span<const Object> objects, const std::function<Sphere(const Object&)>& bounds_of) {
     Box box{.low = bounds_of(objects.front()).center, .high = bounds_of(objects.front()).center};
     for (const Object& object : objects) {

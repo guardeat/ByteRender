@@ -34,6 +34,9 @@ bytee_render_add_bytemath()
 bytee_render_add_bytegpu(bytegpu_dir)
 
 add_subdirectory(modules/render)
+if(BYTEE_RENDER_BUILD_GLTF)
+    add_subdirectory(modules/gltf)
+endif()
 
 if(BYTEE_RENDER_BUILD_BENCHMARKS)
     add_subdirectory(benchmarks)

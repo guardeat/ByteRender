@@ -45,8 +45,8 @@ function(bytee_render_add_bytegpu out_dir)
         return()
     endif()
     bytee_render_find_library(source_dir ByteGPU "${BYTEE_RENDER_BYTEGPU_DIR}"
-        31aa8bf563493d8691e574db32cf00172cc2189a
-        f58ad8a4c31e02214b658889972e8c01d14246fbed3e6b37d3cfe6f90f31257a)
+        d118869c886eafae70c35e05a1a1a10785cac10a
+        9b66988fb04f0e1ff4ed71fea41d9f51f10f2de9512a29cc4fb64edf0ef7617d)
     add_subdirectory("${source_dir}" "${PROJECT_BINARY_DIR}/_deps/bytegpu" EXCLUDE_FROM_ALL)
     set(${out_dir} "${source_dir}" PARENT_SCOPE)
 endfunction()
@@ -59,6 +59,38 @@ function(bytee_render_add_byteplatform out_dir)
         4a6527e5e81c6e2bf22fc638e2461040c3941f6c78d0ae2d43a9399f38e6dae8)
     add_subdirectory("${source_dir}" "${PROJECT_BINARY_DIR}/_deps/byteplatform" EXCLUDE_FROM_ALL)
     set(${out_dir} "${source_dir}" PARENT_SCOPE)
+endfunction()
+
+# cgltf (glTF) and stb (PNG and JPEG): single headers, compiled in a target of their own without our warning flags.
+function(bytee_render_fetch_gltf_readers)
+    FetchContent_Declare(cgltf
+        URL https://github.com/jkuhlmann/cgltf/archive/refs/tags/v1.15.tar.gz
+        URL_HASH SHA256=84e352092e5cd6aab7f66de62ddb66beb5e6f18d412ca9d12950d7a55bfef25a
+        SOURCE_SUBDIR do-not-build
+    )
+    FetchContent_Declare(stb
+        URL https://github.com/nothings/stb/archive/21866938dc8288aec83f31bb02e655a0d3847cd7.tar.gz
+        URL_HASH SHA256=53acae7521c3456309e5ca44a738819040e2c458b1a8e808d2950abbea5e146c
+        SOURCE_SUBDIR do-not-build
+    )
+    FetchContent_MakeAvailable(cgltf stb)
+    add_library(bytee_render_gltf_readers STATIC "${PROJECT_SOURCE_DIR}/modules/gltf/src/third_party.cpp")
+    target_include_directories(bytee_render_gltf_readers SYSTEM PUBLIC "${cgltf_SOURCE_DIR}" "${stb_SOURCE_DIR}")
+    target_compile_features(bytee_render_gltf_readers PRIVATE cxx_std_23)
+    set_target_properties(bytee_render_gltf_readers PROPERTIES CXX_EXTENSIONS OFF)
+endfunction()
+
+# A model for the sample, from Khronos' glTF-Sample-Assets: Lantern (CC0). Downloaded into the build directory once.
+# Sets <out_path>.
+function(bytee_render_fetch_sample_model out_path)
+    FetchContent_Declare(bytee_render_lantern
+        URL https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/Lantern/glTF-Binary/Lantern.glb
+        URL_HASH SHA256=a79458c4b02d695187a952f23a63b8bf278e7bc3d316a3c2a314f2d6974181f1
+        DOWNLOAD_NO_EXTRACT TRUE
+        SOURCE_SUBDIR do-not-build
+    )
+    FetchContent_MakeAvailable(bytee_render_lantern)
+    set(${out_path} "${bytee_render_lantern_SOURCE_DIR}/Lantern.glb" PARENT_SCOPE)
 endfunction()
 
 # doctest: header-only test framework; its own CMake is not used.

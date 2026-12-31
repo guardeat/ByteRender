@@ -141,10 +141,20 @@ picture (1920 x 1080, 4 samples per pixel).
   number of the camera.
 - Tangents (for normal maps) are computed when a mesh does not bring any.
 
+**Models from glTF** (`bytee::render_gltf`, optional, on cgltf and stb_image):
+```cpp
+const auto model = render::gltf::load_model(assets, "lantern.glb");   // or an error, and nothing was added
+render::gltf::add_model(frame, *model, placement);
+```
+A model is plain data: parts (mesh, material, transform), skins, a box around it, and what of the file the renderer does not
+have (`left_out`): nothing is dropped silently. Extensions a file demands and we do not know are an error. Skinned parts are
+shown in their rest pose; to animate them, give their joint matrices to `Frame::add`. A transform that would shear, which
+`math::Transform` cannot express, is applied to the vertices instead.
+
 ## 8. Why is it not visible?
 The most common question in graphics gets an answer:
 ```cpp
-render::explain(assets, frame, camera, picture_size, tag);   // Visible / NotInFrame / UnknownMesh / InvalidTransform /
+render::explain(assets, frame, camera, picture_size, tag);   // Visible / NotInFrame / UnknownMesh / InvalidTransform / FullyTransparent /
                                                              // WrongJointCount / BehindCamera / OutsideView / SmallerThanPixel
 renderer->report();                  // per view: objects, draw calls, triangles; what was wrong, and with which tag first
 ```
