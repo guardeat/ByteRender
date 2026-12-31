@@ -25,6 +25,11 @@ struct MeshVariant {
 };
 inline constexpr std::size_t k_mesh_variant_count = 9;
 
+// The variant with this index().
+[[nodiscard]] constexpr MeshVariant variant_at(std::size_t index) noexcept {
+    return {.alpha = static_cast<AlphaMode>(index / 3), .sides = static_cast<DrawnSides>(index % 3)};
+}
+
 [[nodiscard]] constexpr bool is_mirrored(const math::Transform& transform) noexcept {
     return transform.scale.x * transform.scale.y * transform.scale.z < 0.0f;
 }

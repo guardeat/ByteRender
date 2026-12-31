@@ -39,10 +39,15 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
 | object | one mesh at one place with one material, in a frame or a static group (`Object`) |
 | static group | objects that never move, uploaded once (`StaticGroupId`) |
 | tag | the caller's own 64-bit name for an object; the library only hands it back |
+| skinned object | an object that brings the matrices of its joints: a character in a pose (`SkinnedObject`) |
+| light | a point or spot light; the sun and the sky are apart (`PointLight`, `SpotLight`, `Sun`, `Sky`) |
 | camera | from where and how wide the world is seen (`Camera`) |
 | view | a camera and the texture it is drawn into (`View`) |
 | instance | an object as the GPU reads it, 48 bytes; internal. Not `gpu::Instance`, the connection to the graphics API |
+| batch | the objects of a frame that one command can draw: same mesh, same kind of surface; internal |
 | pass | one node of the render graph |
+| model | everything of a glTF file: meshes, textures, materials and where they are (`gltf::Model`) |
+| capture | a frame and all it uses, in a file (`Capture`) |
 | report | what a drawn frame consisted of and what was wrong with it (`Report`) |
 
 ## Error handling

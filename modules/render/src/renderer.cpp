@@ -14,8 +14,9 @@ Renderer::~Renderer() = default;
 Renderer::Renderer(Renderer&&) noexcept = default;
 Renderer& Renderer::operator=(Renderer&&) noexcept = default;
 
-core::Result<void> Renderer::draw(gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views) {
-    return state_->draw(graph, frame, views);
+core::Result<void> Renderer::draw(gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views,
+                                  const ParallelFor& parallel_for) {
+    return state_->draw(graph, frame, views, parallel_for);
 }
 
 const Report& Renderer::report() const noexcept {

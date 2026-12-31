@@ -21,6 +21,22 @@ core::Result<TextureId> Assets::add_texture(const TextureDesc& desc) {
     return store_->add_texture(desc);
 }
 
+core::Result<MeshId> Assets::reserve_mesh() {
+    return store_->reserve_mesh();
+}
+
+core::Result<TextureId> Assets::reserve_texture() {
+    return store_->reserve_texture();
+}
+
+core::Result<void> Assets::fill(MeshId mesh, const MeshDesc& desc) {
+    return store_->fill(mesh, desc);
+}
+
+core::Result<void> Assets::fill(TextureId texture, const TextureDesc& desc) {
+    return store_->fill(texture, desc);
+}
+
 core::Result<SkyTextureId> Assets::add_sky_texture(const SkyTextureDesc& desc) {
     return store_->add_sky_texture(desc);
 }

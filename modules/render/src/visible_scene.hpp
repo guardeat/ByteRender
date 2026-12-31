@@ -7,6 +7,7 @@
 #include "skinning.hpp"
 
 #include <bytee/render/frame.hpp>
+#include <bytee/render/parallel_for.hpp>
 #include <bytee/render/report.hpp>
 
 #include <cstdint>
@@ -19,6 +20,15 @@ namespace bytee::render::detail {
 // it.
 class VisibleScene {
 private:
+    // Objects of a static group that some view may show.
+    struct NearRegion {
+        const StaticGroup* group = nullptr;
+        std::uint32_t list = 0;     // of instances
+        Range objects;              // of the group
+        std::size_t first_item = 0; // among those of all near regions
+    };
+
+    std::vector<NearRegion> near_regions_;
     SceneItems items_;
     InstanceList instances_;
     std::vector<std::uint64_t> instance_lists_; // device addresses; the first is the frame's own list
@@ -30,7 +40,7 @@ private:
 public:
     // Afterwards draw_lists()[i] is what volumes[i] shows.
     void find(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
-              std::vector<Problem>& problems);
+              std::vector<Problem>& problems, const ParallelFor& parallel_for);
 
     [[nodiscard]] std::span<const DrawList> draw_lists() const noexcept { return draw_lists_; }
     [[nodiscard]] std::span<const GpuInstance> instances() const noexcept { return instances_.instances(); }
@@ -41,12 +51,14 @@ public:
     [[nodiscard]] std::uint32_t skinned_vertex_count() const noexcept { return skinned_vertex_count_; }
 
 private:
-    void collect_objects(std::span<const Object> objects, const AssetStore::Reader& assets,
-                         std::vector<Problem>& problems);
-    void collect_skinned_objects(const Frame& frame, std::span<const CullVolume> volumes,
-                                 const AssetStore::Reader& assets, std::vector<Problem>& problems);
-    void collect_static_group(const StaticGroup& group, std::span<const CullVolume> volumes,
-                              const AssetStore::Reader& assets, std::vector<Problem>& problems);
+    void add_objects(std::span<const Object> objects, const AssetStore::Reader& assets, std::vector<Problem>& problems,
+                     const ParallelFor& parallel_for);
+    void add_skinned_objects(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
+                             std::vector<Problem>& problems);
+    void add_static_groups(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
+                           std::vector<Problem>& problems, const ParallelFor& parallel_for);
+    void make_draw_lists(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
+                         const ParallelFor& parallel_for);
 };
 
 } // namespace bytee::render::detail

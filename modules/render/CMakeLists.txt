@@ -2,6 +2,7 @@
 
 add_library(bytee_render STATIC
     src/asset_store.cpp
+    src/asset_store_static_groups.cpp
     src/assets.cpp
     src/camera.cpp
     src/capture.cpp

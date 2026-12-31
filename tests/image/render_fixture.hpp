@@ -31,6 +31,7 @@ struct RenderFixture : bytee::tests::DeviceFixture {
     Renderer renderer;
     Assets& assets;
     Frame frame;
+    ParallelFor parallel_for; // what draw() uses
 
     RenderFixture()
         : renderer(make_renderer(device))
@@ -61,7 +62,7 @@ struct RenderFixture : bytee::tests::DeviceFixture {
                                  "target", targets.back(),
                                  {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::CopySrc})});
         }
-        const core::Result<void> drawn = renderer.draw(graph, frame, views);
+        const core::Result<void> drawn = renderer.draw(graph, frame, views, parallel_for);
         REQUIRE_MESSAGE(drawn.has_value(), error_text(drawn));
         const auto executed = graph.execute();
         REQUIRE_MESSAGE(executed.has_value(), error_text(executed));

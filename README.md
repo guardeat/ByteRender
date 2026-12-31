@@ -4,7 +4,30 @@ The rendering library of the ByteEngine family in C++23: meshes, materials, ligh
 from them. It stands on [ByteGPU](https://github.com/guardeat/ByteGPU), which talks to the GPU, and
 [ByteMath](https://github.com/guardeat/ByteMath).
 
-**Status: being built**, one roadmap step at a time.
+```cpp
+core::Result<render::Renderer> renderer = render::create_renderer(device, {.target_format = swapchain.format()});
+render::Assets& assets = renderer->assets();
+const render::MeshId box = *assets.add_mesh(render::make_box({0.5f, 0.5f, 0.5f}));
+const render::MaterialId gold =
+    *assets.add_material({.base_color = render::srgb(0xFFC457), .metallic = 1.0f, .roughness = 0.3f});
+
+// every frame
+frame.clear();
+frame.sun = render::Sun{};
+frame.sky = render::Sky{};
+frame.add({.mesh = box, .material = gold});
+renderer->draw(graph, frame, {.camera = render::camera_looking_at({0, 2, 5}, {0, 0, 0}), .target = target});
+```
+
+- **A frame is plain data**: fill it on one thread, draw it on another, copy it, save it to a file and look at it later.
+- **Good looks by default**: metallic-roughness materials, sun with shadows, a sky that lights the world, thousands of point
+  and spot lights, masked and transparent surfaces, anti-aliasing, tone mapping.
+- **Fast**: objects of one mesh are one draw command, by themselves; 100,000 moving objects cost about 1.2 ms on one thread
+  and half that on four, [measured](docs/architecture.md#6-why-it-is-fast). Nothing is compiled while the game runs.
+- **It can say why something is not on screen**: `render::explain(...)`.
+- glTF models in one call (`bytee::render_gltf`), skinned characters, objects that never move, debug lines.
+
+All steps of the first roadmap are done. The API may still change.
 
 - Rules: [`CLAUDE.md`](CLAUDE.md)
 - Design: [`docs/architecture.md`](docs/architecture.md)
@@ -25,7 +48,7 @@ build/debug/bin/01_shapes                                                       
 build/debug/bin/01_shapes --screenshot shapes.ppm                               # without a window
 ```
 
-Benchmarks: `build/release/bin/bytee_render_benchmarks`.
+Benchmarks: `build/release/bin/bytee_render_benchmarks [--threads N]`.
 
 ## License
 

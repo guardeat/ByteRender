@@ -15,6 +15,7 @@ enum class Visibility : std::uint8_t {
     Visible, // unless something else hides it: that is not checked
     NotInFrame,
     UnknownMesh, // no mesh, or a removed one
+    LoadingMesh, // reserved, but not filled yet
     InvalidTransform,
     WrongJointCount,  // see ProblemKind
     FullyTransparent, // opacity 0

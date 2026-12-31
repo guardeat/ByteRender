@@ -54,6 +54,8 @@ public:
                                  const DefaultTextures& defaults); // invalid: the table is full
     void set(MaterialId id, const MaterialDesc& desc, const TexturePool& textures, const DefaultTextures& defaults);
     void remove(MaterialId id);
+    // Its data has arrived: tells the materials that use it.
+    void update_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults);
     // Materials that used the texture do without it from now on.
     void forget_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults);
 

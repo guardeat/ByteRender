@@ -1,5 +1,6 @@
 #include "asset_store.hpp"
 
+#include "keep.hpp"
 #include "mesh_data.hpp"
 #include "texture_upload.hpp"
 
@@ -65,37 +66,67 @@ core::Result<MeshId> AssetStore::add_mesh(const MeshDesc& desc) {
 }
 
 core::Result<MeshId> AssetStore::add_mesh(const PackedMesh& mesh, std::string_view name) {
-    std::optional<MeshSkin> skin;
-    if (mesh.skin) {
-        core::Result<MeshSkin> created = create_skin(device_, *mesh.skin);
-        if (!created) {
-            return std::move(created).error();
-        }
-        skin = std::move(*created);
-    }
-    core::Result<GeometryRange> range = allocate_geometry(static_cast<std::uint32_t>(mesh.vertices.positions.size()),
-                                                          static_cast<std::uint32_t>(mesh.indices.size()));
-    if (!range) {
-        return std::move(range).error();
-    }
-    // The buffers of a page stay what they are; only the table of pages needs the lock.
-    const GeometryStore::Page* page = nullptr;
-    {
-        const std::scoped_lock lock{mutex_};
-        page = &geometry_.page(range->page);
-    }
-    if (core::Result<void> uploaded = upload(device_, *page, *range, mesh); !uploaded) {
-        free_geometry(*range);
+    core::Result<Mesh> uploaded = upload_mesh(mesh);
+    if (!uploaded) {
         return std::move(uploaded).error();
     }
+    const GeometryRange range = uploaded->geometry;
     const std::scoped_lock lock{mutex_};
-    const MeshId id = meshes_.insert(Mesh{.geometry = *range, .bounds = mesh.bounds, .skin = std::move(skin)});
+    const MeshId id = meshes_.insert(std::move(*uploaded));
     if (!id.is_valid()) {
-        geometry_.free(*range);
+        geometry_.free(range);
         return core::make_error(core::ErrorCode::LimitExceeded, "mesh '{}': there are already {} meshes", name,
                                 meshes_.capacity());
     }
     return id;
+}
+
+core::Result<MeshId> AssetStore::reserve_mesh() {
+    const std::scoped_lock lock{mutex_};
+    const MeshId id = meshes_.insert(std::nullopt);
+    if (!id.is_valid()) {
+        return core::make_error(core::ErrorCode::LimitExceeded, "reserve_mesh: there are already {} meshes",
+                                meshes_.capacity());
+    }
+    return id;
+}
+
+core::Result<void> AssetStore::fill(MeshId id, const MeshDesc& desc) {
+    BYTEE_TRY(validate(desc));
+    core::Result<Mesh> uploaded = upload_mesh(pack_mesh(desc));
+    if (!uploaded) {
+        return std::move(uploaded).error();
+    }
+    const std::scoped_lock lock{mutex_};
+    std::optional<Mesh>* place = meshes_.try_get(id);
+    if (place == nullptr || *place) {
+        geometry_.free(uploaded->geometry);
+        return place == nullptr ? core::Result<void>{} // removed in the meantime
+                                : core::make_error(core::ErrorCode::InvalidArgument, "fill: mesh '{}' is there already",
+                                                   desc.debug_name);
+    }
+    *place = std::move(*uploaded);
+    return {};
+}
+
+core::Result<Mesh> AssetStore::upload_mesh(const PackedMesh& mesh) {
+    Mesh uploaded{.bounds = mesh.bounds};
+    if (mesh.skin) {
+        BYTEE_TRY(keep(uploaded.skin.emplace(), create_skin(device_, *mesh.skin)));
+    }
+    BYTEE_TRY(keep(uploaded.geometry, allocate_geometry(static_cast<std::uint32_t>(mesh.vertices.positions.size()),
+                                                        static_cast<std::uint32_t>(mesh.indices.size()))));
+    // The buffers of a page stay what they are; only the table of pages needs the lock.
+    const GeometryStore::Page* page = nullptr;
+    {
+        const std::scoped_lock lock{mutex_};
+        page = &geometry_.page(uploaded.geometry.page);
+    }
+    if (core::Result<void> done = upload(device_, *page, uploaded.geometry, mesh); !done) {
+        free_geometry(uploaded.geometry);
+        return std::move(done).error();
+    }
+    return uploaded;
 }
 
 core::Result<TextureId> AssetStore::add_texture(const TextureDesc& desc) {
@@ -110,6 +141,35 @@ core::Result<TextureId> AssetStore::add_texture(const TextureDesc& desc) {
                                 desc.debug_name, textures_.capacity());
     }
     return id;
+}
+
+core::Result<TextureId> AssetStore::reserve_texture() {
+    const std::scoped_lock lock{mutex_};
+    const TextureId id = textures_.insert();
+    if (!id.is_valid()) {
+        return core::make_error(core::ErrorCode::LimitExceeded, "reserve_texture: there are already {} textures",
+                                textures_.capacity());
+    }
+    return id;
+}
+
+core::Result<void> AssetStore::fill(TextureId id, const TextureDesc& desc) {
+    core::Result<gpu::Texture> texture = upload_texture(device_, desc);
+    if (!texture) {
+        return std::move(texture).error();
+    }
+    const std::scoped_lock lock{mutex_};
+    gpu::Texture* place = textures_.try_get(id);
+    if (place == nullptr) {
+        return {}; // removed in the meantime
+    }
+    if (place->handle().is_valid()) {
+        return core::make_error(core::ErrorCode::InvalidArgument, "fill: texture '{}' is there already",
+                                desc.debug_name);
+    }
+    *place = std::move(*texture);
+    materials_.update_texture(id, textures_, default_textures_);
+    return {};
 }
 
 core::Result<SkyTextureId> AssetStore::add_sky_texture(const SkyTextureDesc& desc) {
@@ -151,90 +211,19 @@ core::Result<void> AssetStore::set_material(MaterialId material, const MaterialD
     return {};
 }
 
-core::Result<StaticGroupId> AssetStore::add_static_group(std::span<const Object> objects) {
-    core::Result<StaticGroup> group = prepare_static_group(objects);
-    if (!group) {
-        return std::move(group).error();
-    }
-    core::Result<gpu::Buffer> buffer =
-        device_.create_buffer({.size = objects.size() * sizeof(GpuInstance),
-                               .usage = gpu::BufferUsage::Storage | gpu::BufferUsage::CopyDst,
-                               .debug_name = "static instances"});
-    if (!buffer) {
-        return std::move(buffer).error();
-    }
-    group->instances = std::move(*buffer);
-    group->instances_address = device_.info(group->instances).device_address;
-
-    // From here on the materials' slots are spoken for: they are written into the instances.
-    std::vector<GpuInstance> instances;
-    instances.reserve(objects.size());
-    {
-        const std::scoped_lock lock{mutex_};
-        for (std::size_t i = 0; i < group->items.size(); ++i) {
-            const std::uint32_t slot = materials_.slot(group->objects[i].material);
-            materials_.add_static_user(slot);
-            group->items[i].material_slot = slot;
-            instances.push_back(to_instance(group->objects[i], slot));
-        }
-    }
-    const core::Result<gpu::SyncPoint> uploaded =
-        device_.upload(group->instances, 0, std::as_bytes(std::span{instances}));
-    const std::scoped_lock lock{mutex_};
-    const StaticGroupId id = uploaded ? static_groups_.insert(std::move(*group)) : StaticGroupId{};
-    if (id.is_valid()) {
-        return id;
-    }
-    release_materials(group->items);
-    if (!uploaded) {
-        return uploaded.error();
-    }
-    return core::make_error(core::ErrorCode::LimitExceeded, "add_static_group: there are already {} static groups",
-                            static_groups_.capacity());
-}
-
-core::Result<StaticGroup> AssetStore::prepare_static_group(std::span<const Object> objects) const {
-    if (objects.empty() || objects.size() > k_max_instances) {
-        return core::make_error(core::ErrorCode::InvalidArgument, "add_static_group: {} objects, not 1 to {}",
-                                objects.size(), k_max_instances);
-    }
-    const std::scoped_lock lock{mutex_};
-    for (std::size_t i = 0; i < objects.size(); ++i) {
-        if (!meshes_.contains(objects[i].mesh) || !is_finite(objects[i].transform)) {
-            return core::make_error(core::ErrorCode::InvalidArgument,
-                                    "add_static_group: object {} (tag {}) has no mesh or no finite transform", i,
-                                    objects[i].tag);
-        }
-    }
-    const auto bounds_of = [this](const Object& object) {
-        return transform_sphere(object.transform, meshes_.get(object.mesh).bounds);
-    };
-    StaticGroup group;
-    group.objects.assign(objects.begin(), objects.end());
-    group.regions = divide_into_regions(group.objects, bounds_of);
-    group.items.reserve(objects.size());
-    for (const Object& object : group.objects) {
-        group.items.push_back(
-            {.bounds = bounds_of(object), .mesh = object.mesh, .mirrored = is_mirrored(object.transform)});
-    }
-    return group;
-}
-
-void AssetStore::release_materials(std::span<const StaticItem> items) {
-    for (const StaticItem& item : items) {
-        materials_.remove_static_user(item.material_slot);
-    }
-}
-
 void AssetStore::remove(MeshId mesh) {
     const std::scoped_lock lock{mutex_};
-    if (Mesh* found = meshes_.try_get(mesh)) {
-        retired_geometry_.push(found->geometry, draw_count_);
-        if (found->skin) {
-            retired_buffers_.push(std::move(found->skin->vertices), draw_count_);
-        }
-        meshes_.remove(mesh);
+    std::optional<Mesh>* found = meshes_.try_get(mesh);
+    if (found == nullptr) {
+        return;
     }
+    if (*found) {
+        retired_geometry_.push((*found)->geometry, draw_count_);
+        if ((*found)->skin) {
+            retired_buffers_.push(std::move((*found)->skin->vertices), draw_count_);
+        }
+    }
+    meshes_.remove(mesh);
 }
 
 void AssetStore::remove(TextureId texture) {
@@ -259,18 +248,9 @@ void AssetStore::remove(MaterialId material) {
     materials_.remove(material);
 }
 
-void AssetStore::remove(StaticGroupId group) {
-    const std::scoped_lock lock{mutex_};
-    if (StaticGroup* found = static_groups_.try_get(group)) {
-        release_materials(found->items);
-        retired_buffers_.push(std::move(found->instances), draw_count_);
-        static_groups_.remove(group);
-    }
-}
-
 std::optional<Sphere> AssetStore::bounds(MeshId mesh) const {
     const std::scoped_lock lock{mutex_};
-    const Mesh* found = meshes_.try_get(mesh);
+    const Mesh* found = find_mesh(mesh);
     return found != nullptr ? std::optional{found->bounds} : std::nullopt;
 }
 
@@ -284,6 +264,11 @@ void AssetStore::begin_draw() {
     retired_geometry_.release(finished_draw, [this](const GeometryRange& range) { geometry_.free(range); });
     retired_buffers_.release(finished_draw, [](gpu::Buffer& buffer) { buffer.reset(); });
     retired_textures_.release(finished_draw, [](gpu::Texture& texture) { texture.reset(); });
+}
+
+const Mesh* AssetStore::find_mesh(MeshId id) const noexcept {
+    const std::optional<Mesh>* found = meshes_.try_get(id);
+    return found != nullptr && *found ? &**found : nullptr;
 }
 
 core::Result<GeometryRange> AssetStore::allocate_geometry(std::uint32_t vertices, std::uint32_t indices) {

@@ -2,6 +2,7 @@
 
 #include <bytee/math/scalar.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -22,7 +23,7 @@ constexpr std::array k_texture_members{&MaterialDesc::base_color_texture, &Mater
 
 std::uint32_t texture_index(TextureId id, const TexturePool& textures, const gpu::Texture& fallback) noexcept {
     const gpu::Texture* texture = textures.try_get(id);
-    return gpu::bindless_index((texture != nullptr ? *texture : fallback).handle());
+    return gpu::bindless_index((texture != nullptr && texture->handle().is_valid() ? *texture : fallback).handle());
 }
 
 GpuMaterial to_gpu(const MaterialDesc& desc, const TexturePool& textures, const DefaultTextures& defaults) noexcept {
@@ -95,6 +96,14 @@ void MaterialTable::remove(MaterialId id) {
         write(slot, gpu_materials_[k_plain_material]);
         free_slot_if_unused(slot);
     }
+}
+
+void MaterialTable::update_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults) {
+    materials_.for_each([&](MaterialId, const Material& material) {
+        if (std::ranges::any_of(k_texture_members, [&](auto member) { return material.desc.*member == texture; })) {
+            write(material.slot, to_gpu(material.desc, textures, defaults));
+        }
+    });
 }
 
 void MaterialTable::forget_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults) {

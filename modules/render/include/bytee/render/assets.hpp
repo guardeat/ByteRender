@@ -60,6 +60,16 @@ public:
     [[nodiscard]] core::Result<TextureId> add_texture(const TextureDesc& desc);
     [[nodiscard]] core::Result<SkyTextureId> add_sky_texture(const SkyTextureDesc& desc);
     [[nodiscard]] core::Result<MaterialId> add_material(const MaterialDesc& desc);
+
+    // Ids to use at once for what is loaded later, on any thread: fill() them, once each. Until then objects without
+    // their mesh are not drawn, and materials do without the texture. Neither is a problem in the report. A static
+    // group needs its meshes when it is added.
+    [[nodiscard]] core::Result<MeshId> reserve_mesh();
+    [[nodiscard]] core::Result<TextureId> reserve_texture();
+    // Fails as add_...() does; the id then stays reserved. Of something removed in the meantime, nothing is kept.
+    [[nodiscard]] core::Result<void> fill(MeshId mesh, const MeshDesc& desc);
+    [[nodiscard]] core::Result<void> fill(TextureId texture, const TextureDesc& desc);
+
     // Changes a material wherever it is used, from the next draw on. Fails with InvalidArgument.
     [[nodiscard]] core::Result<void> set_material(MaterialId material, const MaterialDesc& desc);
 
@@ -73,7 +83,7 @@ public:
     void remove(MaterialId material);  // objects that use it are plain grey
     void remove(StaticGroupId group);
 
-    [[nodiscard]] std::optional<Sphere> bounds(MeshId mesh) const; // none: there is no such mesh
+    [[nodiscard]] std::optional<Sphere> bounds(MeshId mesh) const; // none: no such mesh, or not yet
 
 private:
     friend core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);

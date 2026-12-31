@@ -16,7 +16,7 @@ Visibility explain_object(const Object& object, std::optional<std::span<const ma
                           const detail::AssetStore::Reader& assets, const detail::CullVolume& volume) {
     const detail::Mesh* mesh = assets.mesh(object.mesh);
     if (mesh == nullptr) {
-        return Visibility::UnknownMesh;
+        return assets.is_loading(object.mesh) ? Visibility::LoadingMesh : Visibility::UnknownMesh;
     }
     if (joints && (!mesh->skin || joints->size() < mesh->skin->joint_bounds.size())) {
         return Visibility::WrongJointCount;
@@ -77,6 +77,7 @@ std::string_view to_string(Visibility visibility) noexcept {
     case Visibility::Visible: return "visible";
     case Visibility::NotInFrame: return "not in the frame";
     case Visibility::UnknownMesh: return "it has no mesh, or a removed one";
+    case Visibility::LoadingMesh: return "its mesh is still being loaded";
     case Visibility::InvalidTransform: return "its transform is not finite";
     case Visibility::WrongJointCount: return "it is posed, but its mesh has no skin or one of more joints";
     case Visibility::FullyTransparent: return "fully transparent";

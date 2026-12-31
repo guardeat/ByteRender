@@ -20,7 +20,7 @@ void DrawList::cull(std::span<const SceneItem> items, const CullVolume& volume) 
     for (std::size_t first = 0; first < items.size(); first += k_block_size) {
         const std::span<const SceneItem> block = items.subspan(first, std::min(k_block_size, items.size() - first));
         for (std::size_t i = 0; i < block.size(); ++i) {
-            visible[i] = test_sphere(volume, block[i].bounds).visible() ? 1u : 0u;
+            visible[i] = both(test_sphere(volume, block[i].bounds).visible(), block[i].is_drawn) ? 1u : 0u;
         }
         for (std::size_t i = 0; i < block.size(); ++i) {
             visible_items_[count] = static_cast<std::uint32_t>(first + i);
@@ -28,6 +28,31 @@ void DrawList::cull(std::span<const SceneItem> items, const CullVolume& volume) 
         }
     }
     visible_count_ = count;
+    shows_transparent_ = volume.shows_transparent;
+}
+
+void DrawList::place(SceneItems& scene, InstanceList& instances) const {
+    for (const std::uint32_t index : std::span{visible_items_}.first(visible_count_)) {
+        SceneItem& item = scene.items()[index];
+        if (shows_transparent_ || !scene.is_transparent(item)) {
+            instances.place(item);
+        }
+    }
+}
+
+void DrawList::build(const SceneItems& scene, const CullVolume& volume) {
+    make_solid_draws(scene, volume);
+    for (const std::uint32_t index : std::span{visible_items_}.first(visible_count_)) {
+        const SceneItem& item = scene.items()[index];
+        if (!scene.is_transparent(item)) {
+            visible_instances_[next_place_[item.batch]++] = *item.instance;
+        }
+    }
+    make_transparent_draws(scene);
+    std::uint32_t place = instance_count_ - static_cast<std::uint32_t>(transparent_items_.size());
+    for (const TransparentItem& transparent : transparent_items_) {
+        visible_instances_[place++] = *scene.items()[transparent.item].instance;
+    }
 }
 
 void DrawList::make_solid_draws(const SceneItems& scene, const CullVolume& volume) {
@@ -37,7 +62,7 @@ void DrawList::make_solid_draws(const SceneItems& scene, const CullVolume& volum
         const SceneItem& item = scene.items()[index];
         if (!scene.is_transparent(item)) {
             ++next_place_[item.batch];
-        } else if (volume.shows_transparent) {
+        } else if (shows_transparent_) {
             transparent_items_.push_back(
                 {.depth = math::dot(item.bounds.center - volume.origin, volume.forward), .item = index});
         }

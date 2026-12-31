@@ -39,17 +39,27 @@ detail::MeshGeometry geometry_of(std::uint32_t mesh) {
 detail::SceneItems make_scene(const std::vector<TestObject>& objects) {
     detail::SceneItems scene;
     scene.begin_frame(objects.size());
+    const std::span<detail::SceneItem> items = scene.add(objects.size());
     for (std::uint32_t i = 0; i < objects.size(); ++i) {
-        const render::Sphere bounds{.center = {objects[i].x, 0.0f, 0.0f}, .radius = 0.1f};
-        scene.add({.bounds = bounds, .object = i}, objects[i].mesh, objects[i].variant,
-                  [&] { return geometry_of(objects[i].mesh); });
+        items[i] = {.bounds = {.center = {objects[i].x, 0.0f, 0.0f}, .radius = 0.1f},
+                    .batch = detail::batch_key(objects[i].mesh, objects[i].variant),
+                    .object = i,
+                    .is_drawn = true};
     }
+    scene.find_batches(items, [&](const detail::SceneItem& item) { return geometry_of(objects[item.object].mesh); });
     scene.finish();
     return scene;
 }
 
 detail::GpuInstance instance_of(std::uint32_t object) {
     return {.transform = {}, .material = object}; // so that the test can tell them apart
+}
+
+void build(detail::DrawList& list, detail::SceneItems& scene, const detail::CullVolume& volume,
+           detail::InstanceList& instances) {
+    list.place(scene, instances);
+    instances.make({}, instance_of);
+    list.build(scene, volume);
 }
 
 // How often each object is drawn, checking that every draw only has objects of its mesh.
@@ -80,7 +90,7 @@ TEST_CASE("One draw per distinct mesh and variant, however many objects") {
     detail::InstanceList instances;
     detail::DrawList list;
     list.cull(scene.items(), k_everything);
-    list.build(scene, k_everything, instances, instance_of);
+    build(list, scene, k_everything, instances);
     CHECK(list.draws().size() == 6);
     CHECK(objects_drawn(list, instances, objects).size() == objects.size());
     CHECK(list.draws().back().variant == k_mirrored);
@@ -102,10 +112,10 @@ TEST_CASE("Random scenes: every visible object is drawn once, by few changes of 
         detail::SceneItems scene = make_scene(objects);
         instances.clear();
         right.cull(scene.items(), k_right_half);
-        right.build(scene, k_right_half, instances, instance_of);
+        build(right, scene, k_right_half, instances);
         CHECK(instances.instances().size() == right.visible_instances().size()); // nothing else is sent to the GPU
         all.cull(scene.items(), k_everything);
-        all.build(scene, k_everything, instances, instance_of);
+        build(all, scene, k_everything, instances);
         CHECK(instances.instances().size() == objects.size()); // each once, though two views show some
 
         const auto drawn_right = objects_drawn(right, instances, objects);
@@ -126,7 +136,7 @@ TEST_CASE("A scene without objects draws nothing") {
     detail::InstanceList instances;
     detail::DrawList list;
     list.cull(scene.items(), k_everything);
-    list.build(scene, k_everything, instances, instance_of);
+    build(list, scene, k_everything, instances);
     CHECK(list.draws().empty());
     CHECK(list.visible_instances().empty());
 }
@@ -141,7 +151,7 @@ TEST_CASE("Transparent objects come after all others, from the farthest to the n
     detail::InstanceList instances;
     detail::DrawList list;
     list.cull(scene.items(), k_right_half);
-    list.build(scene, k_right_half, instances, instance_of);
+    build(list, scene, k_right_half, instances);
     CHECK(list.solid_draws().size() == 2);
     REQUIRE(list.transparent_draws().size() == 3); // 4 and 3 are neighbors of the same mesh: one draw
     std::vector<float> places;
@@ -159,7 +169,7 @@ TEST_CASE("Transparent objects come after all others, from the farthest to the n
     scene = make_scene(objects); // the next frame
     instances.clear();
     list.cull(scene.items(), sun);
-    list.build(scene, sun, instances, instance_of);
+    build(list, scene, sun, instances);
     CHECK(list.transparent_draws().empty());
     CHECK(list.report().objects == 2);
     CHECK(instances.instances().size() == 2);

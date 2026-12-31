@@ -1,19 +1,23 @@
-// The time of a frame with many objects, on one thread of the CPU:
+// The time of a frame with many objects:
 //   fill     the caller puts its objects into the Frame
 //   draw     Renderer::draw(): look up, cull, sort, write what the GPU reads
 //   record   the render graph turns the passes into commands
 //   gpu      the GPU draws them, 1920 x 1080 with 4 samples per pixel (0: it has no clock)
 // Build with the release preset for meaningful numbers. The median of many frames is printed.
 //
-//   bytee_render_benchmarks [--quick]   (--quick: few objects and frames, for automated runs: ctest)
+//   bytee_render_benchmarks [--quick | --threads N]
+//
+// --quick: few objects and frames, for automated runs (ctest). --threads: draw() may use N more threads.
 
 #include "scenes.hpp"
+#include "threads/thread_pool.hpp"
 
 #include <bytee/core/log.hpp>
 #include <bytee/gpu/instance_factory.hpp>
 #include <bytee/render/renderer.hpp>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <concepts>
 #include <cstdio>
@@ -50,7 +54,8 @@ double median(std::vector<FrameTimes> times, double FrameTimes::* part) {
 }
 
 core::Result<FrameTimes> time_frame(gpu::Device& device, render::Renderer& renderer, gpu::graph::RenderGraph& graph,
-                                    render::Frame& frame, const benchmarks::Field& field, gpu::TextureHandle target) {
+                                    render::Frame& frame, const benchmarks::Field& field, gpu::TextureHandle target,
+                                    const render::ParallelFor& parallel_for) {
     FrameTimes times;
     times.fill = microseconds_of([&] {
         frame.clear();
@@ -72,8 +77,8 @@ core::Result<FrameTimes> time_frame(gpu::Device& device, render::Renderer& rende
     const gpu::graph::TextureRef target_ref = graph.import_texture(
         "target", target, {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::ColorAttachment});
     core::Result<void> drawn;
-    times.draw =
-        microseconds_of([&] { drawn = renderer.draw(graph, frame, {.camera = field.camera, .target = target_ref}); });
+    times.draw = microseconds_of(
+        [&] { drawn = renderer.draw(graph, frame, {.camera = field.camera, .target = target_ref}, parallel_for); });
     BYTEE_TRY(std::move(drawn));
     core::Result<gpu::CommandList> commands = gpu::CommandList{};
     times.record = microseconds_of([&] { commands = graph.record(); });
@@ -85,7 +90,8 @@ core::Result<FrameTimes> time_frame(gpu::Device& device, render::Renderer& rende
     return times;
 }
 
-core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, int frames) {
+core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, int frames,
+                       const render::ParallelFor& parallel_for) {
     core::Result<render::Renderer> renderer = render::create_renderer(device, {.target_format = k_format});
     if (!renderer) {
         return std::move(renderer).error();
@@ -106,7 +112,7 @@ core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, i
     render::Frame frame;
     std::vector<FrameTimes> times;
     for (int i = 0; i < frames; ++i) {
-        core::Result<FrameTimes> time = time_frame(device, *renderer, graph, frame, *field, *target);
+        core::Result<FrameTimes> time = time_frame(device, *renderer, graph, frame, *field, *target, parallel_for);
         if (!time) {
             return std::move(time).error();
         }
@@ -123,6 +129,13 @@ core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, i
 
 int main(int argc, char** argv) {
     const bool quick = argc > 1 && std::string_view{argv[1]} == "--quick";
+    std::uint32_t thread_count = 0; // besides this one
+    if (argc > 2 && std::string_view{argv[1]} == "--threads") {
+        const std::string_view text{argv[2]};
+        std::from_chars(text.data(), text.data() + text.size(), thread_count);
+    }
+    render::tests::ThreadPool threads{thread_count};
+    const render::ParallelFor parallel_for = thread_count > 0 ? render::ParallelFor{threads} : render::ParallelFor{};
     core::ConsoleLogSink sink;
     core::Logger logger{sink, core::LogLevel::Warning};
     const gpu::InstanceFactory factory{logger};
@@ -146,7 +159,7 @@ int main(int argc, char** argv) {
                                                    {.objects = 100'000, .meshes = 100, .is_static = true},
                                                    {.objects = 1'000'000, .meshes = 100, .is_static = true}};
     for (const benchmarks::FieldDesc& desc : fields) {
-        if (const core::Result<void> result = run(*device, desc, quick ? 3 : 100); !result) {
+        if (const core::Result<void> result = run(*device, desc, quick ? 3 : 100, parallel_for); !result) {
             logger.error("{}", result.error().message());
             return 1;
         }

@@ -41,7 +41,7 @@ public:
     RendererState(gpu::Device& device, AssetStore& assets, FixedResources fixed, std::uint32_t frames_in_flight);
 
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
-                                          std::span<const View> views);
+                                          std::span<const View> views, const ParallelFor& parallel_for);
     [[nodiscard]] const Report& report() const noexcept { return report_; }
 
 private:
@@ -49,7 +49,7 @@ private:
 
     void begin_pictures(const gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views);
     // Finds out what is visible and writes what every picture needs for the GPU.
-    [[nodiscard]] core::Result<FrameAddresses> prepare(const Frame& frame);
+    [[nodiscard]] core::Result<FrameAddresses> prepare(const Frame& frame, const ParallelFor& parallel_for);
     [[nodiscard]] gpu::graph::BufferRef add_sky_light_pass(gpu::graph::RenderGraph& graph,
                                                            const FrameAddresses& addresses);
     [[nodiscard]] core::Result<std::optional<gpu::graph::BufferRef>> add_skin_pass(gpu::graph::RenderGraph& graph);

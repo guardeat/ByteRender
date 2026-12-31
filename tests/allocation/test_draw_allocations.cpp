@@ -2,6 +2,7 @@
 
 #include "allocation/allocation_counter.hpp"
 #include "image/render_fixture.hpp"
+#include "threads/thread_pool.hpp"
 
 #include <array>
 #include <new>
@@ -28,6 +29,7 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
     const render::MeshId skinned = must(assets.add_mesh(posable));
     const render::StaticGroupId group = must(assets.add_static_group(std::array{render::Object{.mesh = box}}));
     const std::array<bytee::math::Mat4, 1> pose{};
+    render::tests::ThreadPool threads{2};
     std::size_t in_frame = 0;
     std::size_t in_draw = 0;
     for (int round = 0; round < 8; ++round) {
@@ -40,9 +42,9 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
             frame.add({.mesh = skinned, .transform = {.translation = {0.0f, 0.0f, -5.0f}}}, pose);
             frame.add_light(render::PointLight{.position = {0.0f, 0.0f, -5.0f}});
             frame.add_line({}, {0.0f, 0.0f, -5.0f}, {1.0f, 1.0f, 1.0f, 1.0f});
-            for (int i = 0; i < 500; ++i) {
+            for (int i = 0; i < 5000; ++i) {
                 const float x = static_cast<float>(i % 20) - 10.0f;
-                const float y = static_cast<float>(i / 20) - 12.0f;
+                const float y = static_cast<float>(i / 20 % 25) - 12.0f;
                 frame.add({.mesh = i % 2 == 0 ? box : sphere, .transform = {.translation = {x, y, -20.0f}}});
             }
         });
@@ -50,7 +52,8 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
         const gpu::graph::TextureRef target_ref = graph.import_texture(
             "target", target, {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::ColorAttachment});
         const render::View view{.camera = {}, .target = target_ref};
-        const std::size_t drawing = allocations_of([&] { REQUIRE(renderer.draw(graph, frame, view).has_value()); });
+        const std::size_t drawing =
+            allocations_of([&] { REQUIRE(renderer.draw(graph, frame, view, threads).has_value()); });
         REQUIRE(graph.execute().has_value());
         in_frame += settled ? filling : 0;
         in_draw += settled ? drawing : 0;

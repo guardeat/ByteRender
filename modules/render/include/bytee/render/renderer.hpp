@@ -7,6 +7,7 @@
 #include <bytee/render/assets.hpp>
 #include <bytee/render/camera.hpp>
 #include <bytee/render/frame.hpp>
+#include <bytee/render/parallel_for.hpp>
 #include <bytee/render/report.hpp>
 
 #include <cstdint>
@@ -57,11 +58,13 @@ public:
 
     // Adds the passes that draw `frame` to `graph`. Everything is read from `frame` before this returns. The passes
     // live in the renderer: execute the graph before the next draw(). Call it once per frame and pass all its views
-    // together. Errors: InvalidArgument (no views, or too many), OutOfMemory, DeviceLost.
+    // together. `parallel_for`: the caller's threads, if it has some to spare; pass its job pool as it is. The picture
+    // is the same with any number of them. Errors: InvalidArgument (no views, or too many), OutOfMemory, DeviceLost.
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
-                                          std::span<const View> views);
-    [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view) {
-        return draw(graph, frame, std::span{&view, 1});
+                                          std::span<const View> views, const ParallelFor& parallel_for = {});
+    [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view,
+                                          const ParallelFor& parallel_for = {}) {
+        return draw(graph, frame, std::span{&view, 1}, parallel_for);
     }
 
     // About the last draw(); changes with the next. What went wrong is here, not in a log.

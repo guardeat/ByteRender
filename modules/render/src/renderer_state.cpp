@@ -55,14 +55,14 @@ RendererState::RendererState(gpu::Device& device, AssetStore& assets, FixedResou
     , fixed_(std::move(fixed))
     , buffers_(frames_in_flight) {}
 
-core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Frame& frame,
-                                       std::span<const View> views) {
+core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views,
+                                       const ParallelFor& parallel_for) {
     BYTEE_TRY(validate(frame, views));
     assets_.begin_draw();
     buffer_index_ = (buffer_index_ + 1) % static_cast<std::uint32_t>(buffers_.size());
     begin_pictures(graph, frame, views);
 
-    core::Result<FrameAddresses> addresses = prepare(frame);
+    core::Result<FrameAddresses> addresses = prepare(frame, parallel_for);
     if (!addresses) {
         return std::move(addresses).error();
     }
@@ -102,14 +102,14 @@ void RendererState::begin_pictures(const gpu::graph::RenderGraph& graph, const F
     }
 }
 
-core::Result<FrameAddresses> RendererState::prepare(const Frame& frame) {
+core::Result<FrameAddresses> RendererState::prepare(const Frame& frame, const ParallelFor& parallel_for) {
     report_.problems.clear();
     FrameAddresses addresses{.sky_light = device_.info(fixed_.sky_light).device_address};
     GpuSky sky;
     {
         const AssetStore::Reader assets{assets_};
         BYTEE_TRY(keep(addresses.materials, buffers().write_materials(device_, assets.materials())));
-        scene_.find(frame, volumes_.all, assets, report_.problems);
+        scene_.find(frame, volumes_.all, assets, report_.problems, parallel_for);
 
         const SkyTextureId sky_texture = frame.sky ? frame.sky->texture : SkyTextureId{};
         sky = to_gpu(frame, assets.sky_texture(sky_texture), fixed_.samplers.material);

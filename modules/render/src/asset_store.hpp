@@ -43,9 +43,9 @@ private:
     DefaultTextures default_textures_;
 
     mutable std::mutex mutex_;
-    core::Pool<Mesh, MeshTag> meshes_;
+    core::Pool<std::optional<Mesh>, MeshTag> meshes_; // none: reserved
     GeometryStore geometry_;
-    TexturePool textures_;
+    TexturePool textures_; // without a handle: reserved
     core::Pool<gpu::Texture, SkyTextureTag> sky_textures_;
     MaterialTable materials_;
     RetireQueue<GeometryRange> retired_geometry_;
@@ -66,11 +66,18 @@ public:
             : store_(store)
             , lock_(store.mutex_) {}
 
-        [[nodiscard]] const Mesh* mesh(MeshId id) const noexcept { return store_.meshes_.try_get(id); }
+        // nullptr: there is none, or not yet.
+        [[nodiscard]] const Mesh* mesh(MeshId id) const noexcept { return store_.find_mesh(id); }
+        [[nodiscard]] bool is_loading(MeshId id) const noexcept {
+            return store_.meshes_.contains(id) && store_.find_mesh(id) == nullptr;
+        }
         [[nodiscard]] const StaticGroup* static_group(StaticGroupId id) const noexcept {
             return store_.static_groups_.try_get(id);
         }
-        [[nodiscard]] const gpu::Texture* texture(TextureId id) const noexcept { return store_.textures_.try_get(id); }
+        [[nodiscard]] const gpu::Texture* texture(TextureId id) const noexcept { // nullptr: none, or not yet
+            const gpu::Texture* texture = store_.textures_.try_get(id);
+            return texture != nullptr && texture->handle().is_valid() ? texture : nullptr;
+        }
         [[nodiscard]] const gpu::Texture* sky_texture(SkyTextureId id) const noexcept {
             return store_.sky_textures_.try_get(id);
         }
@@ -86,6 +93,10 @@ public:
     [[nodiscard]] core::Result<MeshId> add_mesh(const MeshDesc& desc);
     [[nodiscard]] core::Result<MeshId> add_mesh(const PackedMesh& mesh, std::string_view name); // valid
     [[nodiscard]] core::Result<TextureId> add_texture(const TextureDesc& desc);
+    [[nodiscard]] core::Result<MeshId> reserve_mesh();
+    [[nodiscard]] core::Result<TextureId> reserve_texture();
+    [[nodiscard]] core::Result<void> fill(MeshId id, const MeshDesc& desc);
+    [[nodiscard]] core::Result<void> fill(TextureId id, const TextureDesc& desc);
     [[nodiscard]] core::Result<SkyTextureId> add_sky_texture(const SkyTextureDesc& desc);
     [[nodiscard]] core::Result<SkyTextureId> add_sky_texture(const SkyCube& cube, std::string_view name);
     [[nodiscard]] core::Result<MaterialId> add_material(const MaterialDesc& desc);
@@ -102,8 +113,11 @@ public:
     void begin_draw();
 
 private:
+    [[nodiscard]] const Mesh* find_mesh(MeshId id) const noexcept; // the caller holds the lock
+    // Puts a mesh on the GPU; nobody knows of it yet. Once it is not needed after all: free its geometry.
+    [[nodiscard]] core::Result<Mesh> upload_mesh(const PackedMesh& mesh);
     [[nodiscard]] core::Result<GeometryRange> allocate_geometry(std::uint32_t vertices, std::uint32_t indices);
-    void free_geometry(const GeometryRange& range); // of a mesh nobody has seen
+    void free_geometry(const GeometryRange& range);
     void release_materials(std::span<const StaticItem> items);
     // Regions and items; nothing on the GPU yet, and no materials either.
     [[nodiscard]] core::Result<StaticGroup> prepare_static_group(std::span<const Object> objects) const;
