@@ -81,14 +81,20 @@ bytee_render_add_surface(bytee_render_image_tests painted_shift
 )
 
 if(TARGET bytee::render_gltf)
-    bytee_render_add_test_executable(bytee_render_gltf_tests
-        SOURCES gltf/test_gltf_mesh.cpp gltf/test_model.cpp
+    # Files and meshes as they are read: no GPU.
+    bytee_render_add_test_executable(bytee_render_gltf_reader_tests
+        SOURCES gltf/test_gltf_file.cpp gltf/test_gltf_mesh.cpp
         LIBRARIES bytee::render_gltf bytee_render_gltf_readers
+    )
+    target_include_directories(bytee_render_gltf_reader_tests PRIVATE "${PROJECT_SOURCE_DIR}/modules/gltf/src")
+
+    # Whole models, loaded and drawn.
+    bytee_render_add_test_executable(bytee_render_gltf_tests
+        SOURCES gltf/test_changed_files.cpp gltf/test_model.cpp
+        LIBRARIES bytee::render_gltf
         LABELS gpu
     )
-    target_include_directories(bytee_render_gltf_tests PRIVATE
-        "${CMAKE_CURRENT_SOURCE_DIR}/image" "${PROJECT_SOURCE_DIR}/modules/gltf/src"
-    )
+    target_include_directories(bytee_render_gltf_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/image")
     target_link_libraries(bytee_render_gltf_tests PRIVATE bytee_render_gpu_test_support)
 endif()
 

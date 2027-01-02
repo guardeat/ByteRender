@@ -1,8 +1,9 @@
 #include "fixed_resources.hpp"
 
-#include "keep.hpp"
 #include "scene_items.hpp"
 #include "sky_light_pass.hpp"
+
+#include <bytee/render/detail/keep.hpp>
 
 #include <algorithm>
 #include <cstddef>

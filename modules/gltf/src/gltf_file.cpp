@@ -1,5 +1,7 @@
 #include "gltf_file.hpp"
 
+#include "gltf_check.hpp"
+
 #include <bytee/render/detail/file.hpp>
 
 #include <algorithm>
@@ -103,6 +105,7 @@ core::Result<void> GltfFile::parse() {
     data_.reset(data);
     BYTEE_TRY(check_extensions());
     BYTEE_TRY(load_buffers());
+    BYTEE_TRY(check_accessors(*data));
     if (const cgltf_result result = cgltf_validate(data); result != cgltf_result_success) {
         return invalid(problem_of(result));
     }

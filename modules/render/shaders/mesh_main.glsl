@@ -68,8 +68,10 @@ void main() {
     const vec3 light = storable(light_to_camera(point, surface));
 #if defined(MASKED)
     // The edge, one pixel wide: how much of the pixel is there. Alpha to coverage gives it as many of its samples.
-    const float width = max(fwidth(surface.opacity), 1e-4);
-    const float there = clamp((surface.opacity - point.material.alpha_cutoff) / width + 0.5, 0.0, 1.0);
+    const float k_least_width = 1e-4; // where nothing changes: half of it below the cutoff is the edge, the cutoff is in
+    const float width = max(fwidth(surface.opacity), k_least_width);
+    const float above = surface.opacity - point.material.alpha_cutoff + k_least_width * 0.5;
+    const float there = clamp(above / width + 0.5, 0.0, 1.0);
     if (there < (pc.view.sample_count == 1 ? 0.5 : 1e-3)) { // last: neighbors need its derivatives
         discard;
     }

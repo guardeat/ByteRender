@@ -1,7 +1,8 @@
 #include "default_textures.hpp"
 
-#include "keep.hpp"
 #include "texture_upload.hpp"
+
+#include <bytee/render/detail/keep.hpp>
 
 #include <array>
 #include <cstdint>

@@ -92,15 +92,20 @@ private:
     [[nodiscard]] core::Result<void> load_skins() {
         const cgltf_data& data = file_.data();
         for (const cgltf_skin& skin : std::span{data.skins, data.skins_count}) {
+            const cgltf_accessor* inverse_binds = skin.inverse_bind_matrices;
+            if (inverse_binds != nullptr &&
+                (inverse_binds->type != cgltf_type_mat4 || inverse_binds->count < skin.joints_count)) {
+                return core::make_error(core::ErrorCode::InvalidArgument, "glTF: a skin without its matrices");
+            }
             Skin& loaded = model_.skins.emplace_back();
             for (std::size_t i = 0; i < skin.joints_count; ++i) {
                 const cgltf_node& node = *skin.joints[i];
                 Skin::Joint& joint = loaded.joints.emplace_back();
                 joint.name = node.name != nullptr ? node.name : "";
-                if (skin.inverse_bind_matrices != nullptr) {
+                if (inverse_binds != nullptr) {
                     cgltf_float values[16];
-                    if (!cgltf_accessor_read_float(skin.inverse_bind_matrices, i, values, 16)) {
-                        return core::make_error(core::ErrorCode::InvalidArgument, "glTF: a skin without its matrices");
+                    if (!cgltf_accessor_read_float(inverse_binds, i, values, 16)) {
+                        return core::make_error(core::ErrorCode::NotSupported, "glTF: a skin with sparse matrices");
                     }
                     joint.inverse_bind = to_mat4(values);
                 }
@@ -117,10 +122,10 @@ private:
         if (node.mesh == nullptr) {
             return {};
         }
-        const math::Mat4 place = place_of(node);
-        if (math::determinant(math::to_mat3(place)) == 0.0f) {
-            return {}; // of no size: it cannot be seen
+        if (node.has_mesh_gpu_instancing) {
+            detail::leave_out(model_.left_out, "many copies of a mesh in one node (EXT_mesh_gpu_instancing)");
         }
+        const math::Mat4 place = place_of(node);
         for (const cgltf_primitive& primitive : std::span{node.mesh->primitives, node.mesh->primitives_count}) {
             BYTEE_TRY(load_part(node, primitive, place));
         }
@@ -131,8 +136,10 @@ private:
                                                const math::Mat4& place) {
         Part part;
         // A skin alone says where its vertices go: the place of the node means nothing then.
-        const bool posed =
-            node.skin != nullptr && cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0) != nullptr;
+        const bool posed = node.skin != nullptr && detail::has_skin(primitive);
+        if (!posed && math::determinant(math::to_mat3(place)) == 0.0f) {
+            return {}; // of no size: it cannot be seen
+        }
         if (posed) {
             part.skin = static_cast<std::uint32_t>(node.skin - file_.data().skins);
         }
@@ -197,8 +204,7 @@ private:
                                     (i & 4) != 0 ? box.high.z : box.low.z};
             const math::Vec3 place = math::transform_point(transform, corner);
             const bool is_first = model_.parts.empty() && i == 0;
-            model_.bounds.low = is_first ? place : math::min(model_.bounds.low, place);
-            model_.bounds.high = is_first ? place : math::max(model_.bounds.high, place);
+            model_.bounds = including(is_first ? Box{.low = place, .high = place} : model_.bounds, place);
         }
     }
 };

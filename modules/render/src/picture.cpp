@@ -1,7 +1,8 @@
 #include "picture.hpp"
 
-#include "keep.hpp"
 #include "problem_counter.hpp"
+
+#include <bytee/render/detail/keep.hpp>
 
 #include <algorithm>
 #include <utility>

@@ -130,6 +130,21 @@ TEST_CASE_FIXTURE(AlphaFixture, "Masked surfaces are there or not, with smooth e
     CHECK(wall.at(35, 32).g < wall.at(29, 32).g / 2);
 }
 
+TEST_CASE_FIXTURE(AlphaFixture, "A masked surface that just reaches its cutoff is all there") {
+    const auto green_at = [&](float opacity) {
+        clear_frame();
+        add_pane(must(assets.add_material({.base_color = {},
+                                           .emissive = k_green,
+                                           .alpha_mode = render::AlphaMode::Masked,
+                                           .opacity = opacity,
+                                           .alpha_cutoff = 1.0f})),
+                 0.0f);
+        return center(draw(camera)).g;
+    };
+    CHECK(green_at(1.0f) > 150);
+    CHECK(green_at(0.99f) == 0);
+}
+
 TEST_CASE_FIXTURE(AlphaFixture, "Two-sided surfaces are seen from behind, lit on the side that is seen") {
     const auto look = [&](bool two_sided, float sun_y) {
         clear_frame();

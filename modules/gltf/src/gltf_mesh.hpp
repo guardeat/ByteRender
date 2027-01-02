@@ -13,8 +13,11 @@
 
 namespace bytee::render::gltf::detail {
 
-// The triangles of a primitive; none if it has only points or lines. `joint_count`: of the skin
-// that poses it, 0 without one.
+// Whether a skin can pose the primitive: its vertices have joints and weights.
+[[nodiscard]] bool has_skin(const cgltf_primitive& primitive) noexcept;
+
+// The triangles of a primitive; none if it has only points or lines, or no positions. `joint_count`: of the skin that
+// poses it, 0 without one.
 [[nodiscard]] core::Result<MeshData> read_mesh(const cgltf_primitive& primitive, std::size_t joint_count,
                                                std::vector<std::string>& left_out);
 

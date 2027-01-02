@@ -1,6 +1,5 @@
 #include "mesh_pipelines.hpp"
 
-#include "keep.hpp"
 #include "mesh.frag.hpp"
 #include "mesh.vert.hpp"
 #include "mesh_draw.hpp"
@@ -11,6 +10,8 @@
 #include "shadow_masked.frag.hpp"
 #include "shadow_masked.vert.hpp"
 #include "shadow_pass.hpp"
+
+#include <bytee/render/detail/keep.hpp>
 
 #include <cstddef>
 #include <cstdint>

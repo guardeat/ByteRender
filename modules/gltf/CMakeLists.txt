@@ -8,6 +8,7 @@ target_compile_features(bytee_render_gltf_readers PRIVATE cxx_std_23)
 set_target_properties(bytee_render_gltf_readers PROPERTIES CXX_EXTENSIONS OFF)
 
 add_library(bytee_render_gltf STATIC
+    src/gltf_check.cpp
     src/gltf_file.cpp
     src/gltf_image.cpp
     src/gltf_material.cpp

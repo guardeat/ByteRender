@@ -1,6 +1,6 @@
 #include "frame_buffers.hpp"
 
-#include "keep.hpp"
+#include <bytee/render/detail/keep.hpp>
 
 namespace bytee::render::detail {
 

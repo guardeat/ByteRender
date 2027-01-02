@@ -5,27 +5,38 @@
 
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+namespace core = bytee::core;
 namespace math = bytee::math;
 namespace render = bytee::render;
 namespace detail = bytee::render::gltf::detail;
 
 namespace {
 
-// Four corners of a unit square, then the numbers 0, 1, 2, 3 as 16 bit indices.
+constexpr float k_nan = std::numeric_limits<float>::quiet_NaN();
+
+// Four corners of a unit square, then the numbers 0, 1, 2, 3 as 16 bit indices, a tangent for each corner, and the same
+// once more with one that is not finite.
 std::vector<std::byte> square_bytes() {
     const std::vector<math::Vec3> corners{{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}};
     const std::vector<std::uint16_t> indices{0, 1, 2, 3};
-    std::vector<std::byte> bytes(56);
+    const std::vector<math::Vec4> tangents{{0, 1, 0, 1}, {0, 1, 0, 1}, {0, 1, 0, 1}, {0, 1, 0, 1},
+                                           {0, 1, 0, 1}, {0, 1, 0, 1}, {0, 1, 0, 1}, {0, k_nan, 0, 1}};
+    std::vector<std::byte> bytes(184);
     std::memcpy(bytes.data(), corners.data(), 48);
     std::memcpy(bytes.data() + 48, indices.data(), 8);
+    std::memcpy(bytes.data() + 56, tangents.data(), 128);
     return bytes;
 }
 
@@ -44,18 +55,43 @@ std::string to_base64(std::span<const std::byte> bytes) {
     return text;
 }
 
-// A file with one primitive of the given mode.
-detail::GltfFile square(int mode) {
+// A file with one primitive. Accessors: 0 the corners, 1 the indices, 2 zeros for each corner (4 numbers), 3 (3
+// numbers), 4 tangents, 5 tangents with one that is not finite, 6 indices of which one is sparse, 7 joints that are
+// single numbers, 8 corners 32 bytes apart of which one is sparse.
+detail::GltfFile file_with(std::string_view primitive) {
     const std::string json = std::format(
-        R"({{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":56,"uri":"data:application/octet-stream;base64,{}"}}],
-            "bufferViews":[{{"buffer":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":8}}],
+        R"({{"asset":{{"version":"2.0"}},"buffers":[{{"byteLength":184,"uri":"data:application/octet-stream;base64,{}"}}],
+            "bufferViews":[{{"buffer":0,"byteLength":48}},{{"buffer":0,"byteOffset":48,"byteLength":8}},
+                           {{"buffer":0,"byteOffset":56,"byteLength":128}},
+                           {{"buffer":0,"byteOffset":56,"byteLength":128,"byteStride":32}}],
             "accessors":[{{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3"}},
-                         {{"bufferView":1,"componentType":5123,"count":4,"type":"SCALAR"}}],
-            "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}},"indices":1,"mode":{}}}]}}]}})",
-        to_base64(square_bytes()), mode);
+                         {{"bufferView":1,"componentType":5123,"count":4,"type":"SCALAR"}},
+                         {{"componentType":5126,"count":4,"type":"VEC4"}},
+                         {{"componentType":5126,"count":4,"type":"VEC3"}},
+                         {{"bufferView":2,"componentType":5126,"count":4,"type":"VEC4"}},
+                         {{"bufferView":2,"byteOffset":64,"componentType":5126,"count":4,"type":"VEC4"}},
+                         {{"bufferView":1,"componentType":5123,"count":4,"type":"SCALAR","sparse":{{"count":1,
+                           "indices":{{"bufferView":1,"componentType":5123}},"values":{{"bufferView":1}}}}}},
+                         {{"bufferView":1,"componentType":5123,"count":4,"type":"SCALAR"}},
+                         {{"bufferView":3,"componentType":5126,"count":4,"type":"VEC3","sparse":{{"count":1,
+                           "indices":{{"bufferView":1,"componentType":5123}},"values":{{"bufferView":0}}}}}}],
+            "meshes":[{{"primitives":[{{{}}}]}}]}})",
+        to_base64(square_bytes()), primitive);
     auto file = detail::GltfFile::parse(std::as_bytes(std::span{json}));
     REQUIRE_MESSAGE(file.has_value(), (file ? std::string{} : std::string{file.error().message()}));
     return std::move(*file);
+}
+
+detail::GltfFile square(int mode) {
+    return file_with(std::format(R"("attributes":{{"POSITION":0}},"indices":1,"mode":{})", mode));
+}
+
+// Why the primitive cannot be read; nothing if it can.
+std::optional<core::ErrorCode> problem_with(std::string_view primitive, std::size_t joint_count = 0) {
+    const detail::GltfFile file = file_with(primitive);
+    std::vector<std::string> left_out;
+    const auto mesh = detail::read_mesh(file.data().meshes[0].primitives[0], joint_count, left_out);
+    return mesh ? std::nullopt : std::optional{mesh.error().code()};
 }
 
 render::MeshData read(const detail::GltfFile& file, std::vector<std::string>& left_out) {
@@ -92,6 +128,33 @@ TEST_CASE("Points and lines are left out, which is said once") {
     CHECK(read(square(0), left_out).indices.empty());
     CHECK(read(square(1), left_out).indices.empty());
     CHECK(left_out.size() == 1);
+}
+
+TEST_CASE("Meshes without positions are left out") {
+    std::vector<std::string> left_out;
+    CHECK(read(file_with(R"("attributes":{"TANGENT":4},"indices":1)"), left_out).indices.empty());
+    CHECK(left_out == std::vector<std::string>{"meshes without positions"});
+}
+
+TEST_CASE("Tangents of the file are used if all of them are directions") {
+    std::vector<std::string> left_out;
+    const auto tangents_of = [&](int accessor) {
+        const std::string primitive =
+            std::format(R"("attributes":{{"POSITION":0,"NORMAL":3,"TANGENT":{}}},"indices":1)", accessor);
+        return read(file_with(primitive), left_out).tangents;
+    };
+    CHECK(tangents_of(4) == std::vector<math::Vec4>(4, math::Vec4{0.0f, 1.0f, 0.0f, 1.0f}));
+    CHECK(tangents_of(2).empty()); // zeros
+    CHECK(tangents_of(5).empty()); // one is not a number
+}
+
+TEST_CASE("What cannot be read is an error, never a wrong mesh") {
+    CHECK(problem_with(R"("attributes":{"POSITION":0},"indices":1)") == std::nullopt);
+    CHECK(problem_with(R"("attributes":{"POSITION":0},"indices":6)") == core::ErrorCode::NotSupported);
+    CHECK(problem_with(R"("attributes":{"POSITION":8},"indices":1)") == core::ErrorCode::NotSupported);
+    CHECK(problem_with(R"("attributes":{"POSITION":0,"JOINTS_0":2,"WEIGHTS_0":4},"indices":1)", 4) == std::nullopt);
+    CHECK(problem_with(R"("attributes":{"POSITION":0,"JOINTS_0":7,"WEIGHTS_0":4},"indices":1)", 4) ==
+          core::ErrorCode::InvalidArgument);
 }
 
 TEST_CASE("Moving vertices keeps normals at right angles and triangles facing outwards") {

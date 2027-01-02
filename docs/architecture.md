@@ -166,7 +166,8 @@ const auto model = render::gltf::load_model(assets, "lantern.glb");   // or an e
 render::gltf::add_model(frame, *model, placement);
 ```
 A model is plain data: parts (mesh, material, transform), skins, a box around it, and what of the file the renderer does
-not have (`left_out`): nothing is dropped silently. Extensions a file demands and we do not know are an error. Skinned
+not have (`left_out`): nothing is dropped silently. Extensions a file demands and we do not know,
+and meshes stored in a way we do not read, are an error. Skinned
 parts are shown in their rest pose; to animate them, give their joint matrices to `Frame::add`. A transform that would
 shear, which `math::Transform` cannot express, is applied to the vertices instead.
 

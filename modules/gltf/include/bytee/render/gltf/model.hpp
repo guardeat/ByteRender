@@ -51,7 +51,8 @@ struct Model {
 
 // Loads the default scene of a .gltf or .glb file: meshes, skins, materials, and textures (PNG and JPEG). Either
 // everything is added or, on failure, nothing. Thread-safe, as Assets is. Fails with IoError (a file cannot be read),
-// InvalidArgument (it is broken), NotSupported (it demands an extension we do not have), or like Assets.
+// InvalidArgument (it is broken), NotSupported (it demands an extension we do not have, or stores a mesh in a way we do
+// not read), or like Assets.
 [[nodiscard]] core::Result<Model> load_model(Assets& assets, const std::filesystem::path& file);
 // A .glb file in memory. It cannot refer to other files.
 [[nodiscard]] core::Result<Model> load_model(Assets& assets, std::span<const std::byte> glb);

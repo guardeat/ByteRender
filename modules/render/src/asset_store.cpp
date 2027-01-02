@@ -1,9 +1,10 @@
 #include "asset_store.hpp"
 
-#include "keep.hpp"
 #include "mesh_data.hpp"
 #include "table_is_full.hpp"
 #include "texture_upload.hpp"
+
+#include <bytee/render/detail/keep.hpp>
 
 #include <string_view>
 #include <utility>

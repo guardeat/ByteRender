@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <utility>
@@ -19,12 +21,37 @@ core::Result<std::vector<float>> read_floats(const cgltf_primitive& primitive, c
     if (accessor == nullptr) {
         return std::vector<float>{};
     }
-    std::vector<float> values(accessor->count * components);
-    if (cgltf_num_components(accessor->type) != components ||
-        cgltf_accessor_unpack_floats(accessor, values.data(), values.size()) != values.size()) {
+    // cgltf takes the distance between the numbers of the base for that of the sparse ones, which are always packed.
+    if (accessor->is_sparse && accessor->stride != cgltf_calc_size(accessor->type, accessor->component_type)) {
+        return core::make_error(core::ErrorCode::NotSupported, "glTF: a mesh with a sparse, interleaved attribute");
+    }
+    std::vector<float> values;
+    if (cgltf_num_components(accessor->type) == components) {
+        values.resize(accessor->count * components);
+    }
+    if (values.empty() || cgltf_accessor_unpack_floats(accessor, values.data(), values.size()) != values.size()) {
         return core::make_error(core::ErrorCode::InvalidArgument, "glTF: a mesh with an unreadable attribute");
     }
     return values;
+}
+
+bool is_direction(math::Vec3 v) noexcept {
+    const float size = math::length(v);
+    return std::isfinite(size) && size > 0.0f;
+}
+
+// None if one of them is no direction: some exporters write zeros. All are computed then, as if the file had none.
+std::vector<math::Vec4> to_tangents(std::span<const float> values) {
+    std::vector<math::Vec4> tangents;
+    tangents.reserve(values.size() / 4);
+    for (std::size_t i = 0; i < values.size(); i += 4) {
+        const math::Vec4 tangent{values[i], values[i + 1], values[i + 2], values[i + 3]};
+        if (!is_direction(tangent.xyz()) || !std::isfinite(tangent.w)) {
+            return {};
+        }
+        tangents.push_back(tangent);
+    }
+    return tangents;
 }
 
 core::Result<void> read_vertices(const cgltf_primitive& primitive, MeshData& mesh) {
@@ -50,26 +77,24 @@ core::Result<void> read_vertices(const cgltf_primitive& primitive, MeshData& mes
         }
     }
     if (!normals->empty()) { // without normals, tangents mean nothing
-        for (std::size_t i = 0; i < tangents->size(); i += 4) {
-            mesh.tangents.push_back({(*tangents)[i], (*tangents)[i + 1], (*tangents)[i + 2], (*tangents)[i + 3]});
-        }
+        mesh.tangents = to_tangents(*tangents);
     }
     return {};
 }
 
 core::Result<void> read_skin(const cgltf_primitive& primitive, std::size_t joint_count, MeshData& mesh) {
+    if (!has_skin(primitive)) {
+        return {};
+    }
     const cgltf_accessor* joints = cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0);
     const core::Result<std::vector<float>> weights = read_floats(primitive, cgltf_attribute_type_weights, 4);
     if (!weights) {
         return weights.error();
     }
-    if (joints == nullptr || weights->empty()) {
-        return {};
-    }
     mesh.skin.resize(mesh.vertices.size());
     for (std::size_t i = 0; i < mesh.skin.size(); ++i) {
         std::array<cgltf_uint, 4> indices{};
-        if (!cgltf_accessor_read_uint(joints, i, indices.data(), indices.size()) ||
+        if (joints->type != cgltf_type_vec4 || !cgltf_accessor_read_uint(joints, i, indices.data(), indices.size()) ||
             std::ranges::max(indices) >= joint_count) {
             return core::make_error(core::ErrorCode::InvalidArgument, "glTF: a skin with unreadable joints");
         }
@@ -81,7 +106,10 @@ core::Result<void> read_skin(const cgltf_primitive& primitive, std::size_t joint
     return {};
 }
 
-std::vector<std::uint32_t> read_corners(const cgltf_primitive& primitive, std::size_t vertex_count) {
+core::Result<std::vector<std::uint32_t>> read_corners(const cgltf_primitive& primitive, std::size_t vertex_count) {
+    if (primitive.indices != nullptr && primitive.indices->is_sparse) { // cgltf reads zeros
+        return core::make_error(core::ErrorCode::NotSupported, "glTF: a mesh with sparse indices");
+    }
     std::vector<std::uint32_t> corners(primitive.indices != nullptr ? primitive.indices->count : vertex_count);
     for (std::size_t i = 0; i < corners.size(); ++i) {
         corners[i] = primitive.indices != nullptr
@@ -133,12 +161,21 @@ void make_flat(MeshData& mesh) {
 
 } // namespace
 
+bool has_skin(const cgltf_primitive& primitive) noexcept {
+    return cgltf_find_accessor(&primitive, cgltf_attribute_type_joints, 0) != nullptr &&
+           cgltf_find_accessor(&primitive, cgltf_attribute_type_weights, 0) != nullptr;
+}
+
 core::Result<MeshData> read_mesh(const cgltf_primitive& primitive, std::size_t joint_count,
                                  std::vector<std::string>& left_out) {
     MeshData mesh;
     if (primitive.type != cgltf_primitive_type_triangles && primitive.type != cgltf_primitive_type_triangle_strip &&
         primitive.type != cgltf_primitive_type_triangle_fan) {
         leave_out(left_out, "points and lines");
+        return mesh;
+    }
+    if (cgltf_find_accessor(&primitive, cgltf_attribute_type_position, 0) == nullptr) {
+        leave_out(left_out, "meshes without positions");
         return mesh;
     }
     if (primitive.targets_count > 0) {
@@ -154,7 +191,11 @@ core::Result<MeshData> read_mesh(const cgltf_primitive& primitive, std::size_t j
     if (joint_count > 0) {
         BYTEE_TRY(read_skin(primitive, joint_count, mesh));
     }
-    mesh.indices = to_triangles(primitive.type, read_corners(primitive, mesh.vertices.size()));
+    core::Result<std::vector<std::uint32_t>> corners = read_corners(primitive, mesh.vertices.size());
+    if (!corners) {
+        return std::move(corners).error();
+    }
+    mesh.indices = to_triangles(primitive.type, std::move(*corners));
     if (cgltf_find_accessor(&primitive, cgltf_attribute_type_normal, 0) == nullptr) {
         make_flat(mesh);
     }
@@ -202,8 +243,7 @@ Box box_around(const MeshData& mesh, std::span<const math::Mat4> joints) {
     };
     Box box{.low = position_of(0), .high = position_of(0)};
     for (std::size_t i = 1; i < mesh.vertices.size(); ++i) {
-        box.low = math::min(box.low, position_of(i));
-        box.high = math::max(box.high, position_of(i));
+        box = including(box, position_of(i));
     }
     return box;
 }

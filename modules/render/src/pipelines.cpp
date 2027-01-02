@@ -3,7 +3,6 @@
 #include "bloom_down.frag.hpp"
 #include "bloom_up.frag.hpp"
 #include "fullscreen.vert.hpp"
-#include "keep.hpp"
 #include "lines.frag.hpp"
 #include "lines.vert.hpp"
 #include "resolve.frag.hpp"
@@ -14,6 +13,8 @@
 #include "sky.vert.hpp"
 #include "sky_light.comp.hpp"
 #include "tone_map.frag.hpp"
+
+#include <bytee/render/detail/keep.hpp>
 
 #include <array>
 #include <span>

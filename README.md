@@ -53,7 +53,7 @@ build/debug/bin/01_shapes                                                       
 build/debug/bin/01_shapes --screenshot shapes.ppm                               # without a window
 ```
 
-Benchmarks: `build/release/bin/bytee_render_benchmarks [--threads N] [--quick]`.
+Benchmarks: `build/release/bin/bytee_render_benchmarks [--threads N] [--quick]`; N counts the calling thread.
 
 ## License
 

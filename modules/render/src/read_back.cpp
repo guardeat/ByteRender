@@ -1,9 +1,9 @@
 #include "read_back.hpp"
 
 #include "asset_store.hpp"
-#include "keep.hpp"
 
 #include <bytee/gpu/cube.hpp>
+#include <bytee/render/detail/keep.hpp>
 
 #include <span>
 

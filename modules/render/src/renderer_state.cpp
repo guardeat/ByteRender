@@ -1,7 +1,8 @@
 #include "renderer_state.hpp"
 
-#include "keep.hpp"
 #include "problem_counter.hpp"
+
+#include <bytee/render/detail/keep.hpp>
 
 #include <utility>
 
