@@ -30,7 +30,9 @@ public:
     [[nodiscard]] virtual core::Result<void> create(gpu::Device& /*device*/) { return {}; }
     // Gives back what create() made, before the device goes.
     virtual void release() noexcept {}
-    // Loads what the scene needs, once.
+    // The mouse looks around: it is not seen and does not leave the window.
+    [[nodiscard]] virtual bool captures_mouse() const { return false; }
+    // Loads what the scene needs, once. `assets` stays where it is until the last update().
     [[nodiscard]] virtual core::Result<void> load(render::Assets& assets) = 0;
     // Moves on by `seconds` and describes what is seen now. `frame` is empty.
     [[nodiscard]] virtual render::Camera update(float seconds, const platform::Input& input, render::Frame& frame) = 0;

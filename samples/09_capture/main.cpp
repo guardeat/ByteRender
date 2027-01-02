@@ -1,6 +1,7 @@
-// Looks at a frame that render::save_capture() wrote: `09_capture [--capture file]`. WASD, Q and E fly, the mouse with
-// its right button down turns, Shift hurries. Without a file, it first captures a small scene of its own.
+// Looks at a frame that render::save_capture() wrote: `09_capture [--capture file]`, flying through it
+// (fly_camera.hpp). Without a file, it first captures a small scene of its own.
 
+#include "fly_camera.hpp"
 #include "loading.hpp"
 #include "options.hpp"
 #include "sample.hpp"
@@ -9,7 +10,6 @@
 #include <bytee/render/color.hpp>
 
 #include <array>
-#include <cmath>
 #include <filesystem>
 #include <optional>
 #include <utility>
@@ -20,10 +20,6 @@ namespace platform = bytee::platform;
 namespace render = bytee::render;
 
 namespace {
-
-constexpr float k_speed = 3.0f;        // units per second
-constexpr float k_turn_speed = 0.004f; // radians per point the mouse moves
-constexpr float k_max_pitch = 1.5f;
 
 core::Result<void> capture_small_scene(render::Assets& assets, const std::filesystem::path& file) {
     bytee::samples::Loader loader{assets};
@@ -50,13 +46,13 @@ class CaptureScene final : public bytee::samples::Scene {
 private:
     std::optional<std::filesystem::path> file_;
     render::Capture capture_;
-    render::Camera camera_;
-    float yaw_ = 0.0f; // where the camera looks, in radians
-    float pitch_ = 0.0f;
+    bytee::samples::FlyCamera camera_;
 
 public:
     explicit CaptureScene(std::optional<std::filesystem::path> file)
         : file_(std::move(file)) {}
+
+    bool captures_mouse() const override { return true; }
 
     core::Result<void> load(render::Assets& assets) override {
         if (!file_) {
@@ -69,30 +65,14 @@ public:
         }
         capture_ = std::move(*capture);
         if (!capture_.views.empty()) {
-            camera_ = capture_.views.front().camera;
+            camera_ = bytee::samples::FlyCamera{capture_.views.front().camera};
         }
-        const math::Vec3 forward = camera_.rotation * math::Vec3{0.0f, 0.0f, -1.0f};
-        yaw_ = std::atan2(-forward.x, -forward.z);
-        pitch_ = std::asin(math::clamp(forward.y, -1.0f, 1.0f));
         return {};
     }
 
     render::Camera update(float seconds, const platform::Input& input, render::Frame& frame) override {
-        if (input.mouse.down(platform::MouseButton::Right)) {
-            yaw_ -= input.mouse.motion().x * k_turn_speed;
-            pitch_ = math::clamp(pitch_ - input.mouse.motion().y * k_turn_speed, -k_max_pitch, k_max_pitch);
-            camera_.rotation =
-                math::from_axis_angle(math::axis::y, yaw_) * math::from_axis_angle(math::axis::x, pitch_);
-        }
-        const auto direction = [&](platform::Key negative, platform::Key positive) {
-            return (input.keyboard.down(positive) ? 1.0f : 0.0f) - (input.keyboard.down(negative) ? 1.0f : 0.0f);
-        };
-        using platform::Key;
-        const math::Vec3 motion{direction(Key::A, Key::D), direction(Key::Q, Key::E), direction(Key::W, Key::S)};
-        const float hurry = input.keyboard.down(Key::LeftShift) ? 5.0f : 1.0f;
-        camera_.position += camera_.rotation * motion * (k_speed * hurry * seconds);
         frame = capture_.frame;
-        return camera_;
+        return camera_.update(seconds, input);
     }
 };
 

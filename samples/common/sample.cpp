@@ -39,22 +39,23 @@ core::Result<Options> parse_options(int argc, char** argv) {
         .frames = *frames, .screenshot = find_option(argc, argv, "--screenshot"), .time = time->value_or(0.0f)};
 }
 
-core::Result<render::Renderer> create_loaded_renderer(gpu::Device& device, gpu::Format format, Scene& scene) {
-    core::Result<render::Renderer> renderer = render::create_renderer(
+core::Result<render::Renderer> create_renderer(gpu::Device& device, gpu::Format format, const Scene& scene) {
+    return render::create_renderer(
         device, {.target_format = format, .frames_in_flight = k_frames_in_flight, .surfaces = scene.surfaces()});
-    if (!renderer) {
-        return renderer;
-    }
+}
+
+// `renderer` stays where it is from now on: scenes may remember its assets.
+core::Result<void> load(Scene& scene, gpu::Device& device, render::Renderer& renderer) {
     BYTEE_TRY(scene.create(device));
-    BYTEE_TRY(scene.load(renderer->assets()));
-    return renderer;
+    return scene.load(renderer.assets());
 }
 
 core::Result<void> take_screenshot(gpu::Device& device, Scene& scene, const Options& options) {
-    core::Result<render::Renderer> renderer = create_loaded_renderer(device, k_screenshot_format, scene);
+    core::Result<render::Renderer> renderer = create_renderer(device, k_screenshot_format, scene);
     if (!renderer) {
         return std::move(renderer).error();
     }
+    BYTEE_TRY(load(scene, device, *renderer));
     render::Frame frame;
     const render::Camera camera = scene.update(options.time, {}, frame);
     return write_screenshot(device, *renderer, frame, camera, scene.effects(), std::string{*options.screenshot});
@@ -99,10 +100,14 @@ core::Result<void> run_in_window(gpu::Device& device, std::string_view title, Sc
         return std::move(shown).error();
     }
     gpu::Swapchain& swapchain = shown->swapchain;
-    core::Result<render::Renderer> renderer = create_loaded_renderer(device, swapchain.format(), scene);
+    core::Result<render::Renderer> renderer = create_renderer(device, swapchain.format(), scene);
     if (!renderer) {
         return std::move(renderer).error();
     }
+    BYTEE_TRY(load(scene, device, *renderer));
+
+    // Automated runs leave the mouse to whoever is working meanwhile.
+    shown->window.set_cursor_captured(scene.captures_mouse() && !options.frames);
 
     gpu::graph::RenderGraph graph{device};
     platform::Input input;

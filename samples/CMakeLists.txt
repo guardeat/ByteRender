@@ -2,6 +2,7 @@
 bytee_render_add_byteplatform(byteplatform_dir)
 
 add_library(bytee_render_sample_common STATIC
+    common/fly_camera.cpp
     common/sample.cpp
     common/sample_device.cpp
     common/sample_window.cpp
@@ -34,10 +35,16 @@ bytee_render_add_sample(11_surfaces)
 foreach(name IN ITEMS dissolve molten shield)
     bytee_render_add_surface(11_surfaces ${name} FUNCTION 11_surfaces/${name}.glsl)
 endforeach()
-bytee_render_add_sample(12_island)
+bytee_render_add_sample(12_island
+    12_island/grass.cpp 12_island/land.cpp 12_island/painted_sky.cpp 12_island/props.cpp 12_island/sea.cpp
+)
 bytee_render_add_surface(12_island sea FUNCTION 12_island/sea.glsl VERTEX_FUNCTION 12_island/sea_vertex.glsl)
 bytee_render_add_surface(12_island flag VERTEX_FUNCTION 12_island/flag_vertex.glsl)
-bytee_render_add_surface(12_island grass VERTEX_FUNCTION 12_island/grass_vertex.glsl)
+bytee_render_add_surface(12_island grass
+    FUNCTION 12_island/grass.glsl VERTEX_FUNCTION 12_island/grass_vertex.glsl
+)
+bytee_render_add_surface(12_island ground FUNCTION 12_island/ground.glsl)
+bytee_render_add_surface(12_island palm VERTEX_FUNCTION 12_island/palm_vertex.glsl)
 if(TARGET bytee::render_gltf)
     bytee_render_fetch_sample_model(model)
     bytee_render_add_sample(08_model)
