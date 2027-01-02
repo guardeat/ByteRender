@@ -33,7 +33,8 @@ vec3 light_of_sample(ivec2 pixel, int index) {
 }
 
 void main() {
-    // Each sample by itself: averaged as light, one very bright sample would outweigh the others and its edges be jagged.
+    // Each sample by itself: averaged as light, one very bright sample would outweigh the others and its edges be
+    // jagged.
     vec3 color = vec3(0.0);
     for (int i = 0; i < pc.sample_count; ++i) {
         color += tone_map(light_of_sample(ivec2(gl_FragCoord.xy), i) * pc.exposure);

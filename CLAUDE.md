@@ -43,7 +43,7 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
 | light | a point or spot light; the sun and the sky are apart (`PointLight`, `SpotLight`, `Sun`, `Sky`) |
 | camera | from where and how wide the world is seen (`Camera`) |
 | view | a camera and the texture it is drawn into (`View`) |
-| instance | an object as the GPU reads it, 48 bytes; internal. Not `gpu::Instance`, the connection to the graphics API |
+| instance | an object as the GPU reads it, 48 bytes; internal. `gpu::Instance` is something else |
 | batch | the objects of a frame that one command can draw: same mesh, same kind of surface; internal |
 | pass | one node of the render graph |
 | model | everything of a glTF file: meshes, textures, materials and where they are (`gltf::Model`) |

@@ -3,8 +3,8 @@
 #include "bytee/bindless.glsl"
 #include "sky.glsl"
 
-// Measures the light that comes from the sky, whatever kind of sky it is. The directions are the centers of a grid on each
-// side of a cube, shared among the invocations.
+// Measures the light that comes from the sky, whatever kind of sky it is. The directions are the centers of a grid on
+// each side of a cube, shared among the invocations.
 
 const uint k_grid = 16;
 const uint k_directions = 6 * k_grid * k_grid;

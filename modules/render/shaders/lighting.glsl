@@ -1,5 +1,5 @@
-// How a surface answers to light: Lambert's diffuse and a GGX highlight, energy shared between them as in glTF.
-// A light of intensity 1 makes a white surface that faces it white: the 1 / pi of the usual formulas is part of the light.
+// How a surface answers to light: Lambert's diffuse and a GGX highlight, energy shared between them as in glTF. A light
+// of intensity 1 makes a white surface that faces it white: the 1 / pi of the usual formulas is part of the light.
 
 struct Surface {
     vec3 position;
@@ -21,8 +21,8 @@ Surface make_surface(vec3 position, vec3 normal, vec3 to_camera, vec3 base_color
     return surface;
 }
 
-// Where the normal turns within a pixel, highlights are smaller than the pixel and would flicker: such surfaces count as
-// rougher. After Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing".
+// Where the normal turns within a pixel, highlights are smaller than the pixel and would flicker: such surfaces count
+// as rougher. After Tokuyoshi and Kaplanyan, "Improved Geometric Specular Antialiasing".
 float widened_roughness(float roughness, vec3 normal) {
     const vec3 across = dFdx(normal);
     const vec3 down = dFdy(normal);

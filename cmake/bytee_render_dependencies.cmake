@@ -51,8 +51,8 @@ function(bytee_render_add_bytegpu out_dir)
     set(${out_dir} "${source_dir}" PARENT_SCOPE)
 endfunction()
 
-# BytePlatform on GLFW: windows and input of the samples. Sets <out_dir> to its source directory, whose sample helpers ours
-# use.
+# BytePlatform on GLFW: windows and input of the samples. Sets <out_dir> to its source directory, whose sample helpers
+# ours use.
 function(bytee_render_add_byteplatform out_dir)
     bytee_render_find_library(source_dir BytePlatform "${BYTEE_RENDER_BYTEPLATFORM_DIR}"
         43c3a6053c83573679786725712263750e001b89

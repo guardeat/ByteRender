@@ -21,16 +21,18 @@ endfunction()
 
 # Plain data and functions: no GPU.
 bytee_render_add_test_executable(bytee_render_tests
-    SOURCES test_camera.cpp test_cascades.cpp test_color.cpp test_culling.cpp test_draw_list.cpp test_light_grid.cpp test_mesh.cpp
+    SOURCES test_camera.cpp test_cascades.cpp test_color.cpp test_culling.cpp test_draw_list.cpp test_light_grid.cpp
+            test_mesh.cpp
             test_range_allocator.cpp test_skinning.cpp test_sky_cube.cpp test_static_group.cpp
     LIBRARIES bytee::render
 )
 target_include_directories(bytee_render_tests PRIVATE "${PROJECT_SOURCE_DIR}/modules/render/src") # its internals
 
-# What is drawn, without a window. "support/..." are ByteGPU's test helpers: the device fixture, which fails a test on any
-# warning of the validation layer, and image comparison.
+# What is drawn, without a window. "support/..." are ByteGPU's test helpers: the device fixture, which fails a test on
+# any warning of the validation layer, and image comparison.
 bytee_render_add_test_executable(bytee_render_image_tests
-    SOURCES image/test_alpha.cpp image/test_antialiasing.cpp image/test_capture.cpp image/test_color_output.cpp image/test_explain.cpp image/test_lights.cpp image/test_lines.cpp
+    SOURCES image/test_alpha.cpp image/test_antialiasing.cpp image/test_capture.cpp image/test_color_output.cpp
+            image/test_explain.cpp image/test_lights.cpp image/test_lines.cpp
             image/test_materials.cpp image/test_objects.cpp image/test_shadows.cpp image/test_skinning.cpp
             image/test_sky.cpp image/test_static_groups.cpp image/test_threads.cpp
     LIBRARIES bytee::render
@@ -48,12 +50,14 @@ if(TARGET bytee::render_gltf)
         LIBRARIES bytee::render_gltf bytee_render_gltf_readers
         LABELS gpu
     )
-    target_include_directories(bytee_render_gltf_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/image" "${PROJECT_SOURCE_DIR}/modules/gltf/src")
+    target_include_directories(bytee_render_gltf_tests PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/image" "${PROJECT_SOURCE_DIR}/modules/gltf/src"
+    )
     target_include_directories(bytee_render_gltf_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
 endif()
 
-# Zero-allocation tests replace the global operator new (allocation/counting_allocator.cpp), so they are a program of their
-# own.
+# Zero-allocation tests replace the global operator new (allocation/counting_allocator.cpp), so they are a program of
+# their own.
 bytee_render_add_test_executable(bytee_render_allocation_tests
     SOURCES allocation/test_draw_allocations.cpp
     LIBRARIES bytee::render

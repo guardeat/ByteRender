@@ -20,8 +20,8 @@ float light_through(Cascade cascade, uint layer, vec3 position, vec3 normal) {
     return light;
 }
 
-// `normal`: of the mesh, not of a normal map; it faces the sun. `depth`: along the view direction. From the last cascade
-// on there are no shadows.
+// `normal`: of the mesh, not of a normal map; it faces the sun. `depth`: along the view direction. From the last
+// cascade on there are no shadows.
 float sunlight_at(vec3 position, vec3 normal, float depth) {
     uint layer = 0;
     while (layer < pc.view.cascade_count && depth >= pc.view.cascades.at[layer].end) {

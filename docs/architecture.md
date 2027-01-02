@@ -176,7 +176,7 @@ The most common question in graphics gets an answer:
 render::explain(assets, frame, camera, picture_size, tag);
 // Visible / NotInFrame / UnknownMesh / LoadingMesh / InvalidTransform /
 // FullyTransparent / WrongJointCount / BehindCamera / OutsideView / SmallerThanPixel
-renderer->report();                  // per view: objects, draw calls, triangles; what was wrong, and with which tag first
+renderer->report(); // per view: objects, draw calls, triangles; what was wrong, and with which tag first
 ```
 `explain()` is a pure function of plain data: it costs nothing until it is called, and uses the very functions the
 renderer culls with, so it cannot disagree with the picture. It does not know about objects hidden behind others. The

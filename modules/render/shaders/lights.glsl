@@ -1,4 +1,5 @@
-// Point and spot lights. The structs match src/light_grid.hpp (scalar layout); which lights reach a pixel is decided there.
+// Point and spot lights. The structs match src/light_grid.hpp (scalar layout); which lights reach a pixel is decided
+// there.
 #ifndef BYTEE_RENDER_LIGHTS_GLSL
 #define BYTEE_RENDER_LIGHTS_GLSL
 #extension GL_EXT_buffer_reference : require

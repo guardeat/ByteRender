@@ -1,5 +1,5 @@
-// Directions in 32 bits, as src/gpu_types.cpp packs them: the sphere folded onto a square. In tangents the lowest bit of
-// the upper half is set if the bitangent is turned around.
+// Directions in 32 bits, as src/gpu_types.cpp packs them: the sphere folded onto a square. In tangents the lowest bit
+// of the upper half is set if the bitangent is turned around.
 
 vec3 unpack_direction(uint packed) {
     const vec2 folded = unpackSnorm2x16(packed);

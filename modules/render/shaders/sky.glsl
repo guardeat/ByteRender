@@ -65,8 +65,8 @@ vec3 sky_color(Sky sky, vec3 direction, float blur) {
     return (direction.y >= 0.0 ? air_color(sky, direction) : ground_color(sky, direction)) * sky.intensity;
 }
 
-// All light on a matte surface, as the color of a white one. (The light's spherical harmonics up to the second order, folded
-// with the cosine; Ramamoorthi and Hanrahan.)
+// All light on a matte surface, as the color of a white one. (The light's spherical harmonics up to the second order,
+// folded with the cosine; Ramamoorthi and Hanrahan.)
 vec3 light_from_around(SkyLight light, vec3 normal) {
     const vec3 linear = light.linear[0] * normal.x + light.linear[1] * normal.y + light.linear[2] * normal.z;
     const vec3 squares = light.squares[0] * normal.x * normal.x + light.squares[1] * normal.y * normal.y +

@@ -52,8 +52,10 @@ target_include_directories(bytee_render PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT
 target_compile_features(bytee_render PUBLIC cxx_std_23)
 target_link_libraries(bytee_render PUBLIC bytee::gpu_graph bytee::math)
 bytee_add_shaders(bytee_render NAMESPACE bytee::render::shaders
-    SOURCES shaders/fullscreen.vert shaders/lines.vert shaders/lines.frag shaders/mesh.vert shaders/mesh.frag shaders/mesh_masked.frag
+    SOURCES shaders/fullscreen.vert shaders/lines.vert shaders/lines.frag shaders/mesh.vert shaders/mesh.frag
+            shaders/mesh_masked.frag
         shaders/mesh_transparent.frag shaders/shadow_masked.vert shaders/shadow_masked.frag
-        shaders/shadow.vert shaders/skin.comp shaders/sky.vert shaders/sky.frag shaders/sky_light.comp shaders/tone_map.frag
+        shaders/shadow.vert shaders/skin.comp shaders/sky.vert shaders/sky.frag shaders/sky_light.comp
+        shaders/tone_map.frag
 )
 bytee_render_configure_target(bytee_render)
