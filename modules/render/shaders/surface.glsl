@@ -39,6 +39,14 @@ vec4 sample_texture(uint texture_index, vec2 uv) {
     return bytee_sample_2d(texture_index, pc.view.material_sampler, uv);
 }
 
+// The direction a normal map has at `uv`, for tangent_to_world(). Maps of two channels (BC5) leave out z, which follows
+// from the others.
+vec3 sample_normal(uint texture_index, vec2 uv) {
+    const vec3 texel = sample_texture(texture_index, uv).xyz;
+    const vec2 direction = texel.xy * 2.0 - 1.0;
+    return vec3(direction, texel.z > 0.0 ? texel.z * 2.0 - 1.0 : sqrt(max(1.0 - dot(direction, direction), 0.0)));
+}
+
 // `direction`: as in a normal map, x along the tangent, z away from the surface.
 vec3 tangent_to_world(SurfacePoint point, vec3 direction) {
     vec3 tangent = point.tangent.xyz - point.normal * dot(point.normal, point.tangent.xyz);

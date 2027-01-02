@@ -51,6 +51,8 @@ core::Result<void> CaptureLoader::load_assets() {
                                    .height = texture.height,
                                    .pixels = texture.pixels,
                                    .content = texture.content,
+                                   .format = texture.format,
+                                   .mip_count = texture.mip_count,
                                    .debug_name = "capture"});
     }));
     BYTEE_TRY(load_all<SkyCube>(capture_.sky_textures,

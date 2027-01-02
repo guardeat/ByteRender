@@ -20,6 +20,8 @@ struct TexturePixels { // see TextureDesc
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     TextureContent content = TextureContent::Color;
+    TextureFormat format = TextureFormat::Rgba8;
+    std::uint32_t mip_count = 1;
     std::vector<std::byte> pixels;
 };
 

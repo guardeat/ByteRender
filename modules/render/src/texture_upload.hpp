@@ -11,7 +11,7 @@
 
 namespace bytee::render::detail {
 
-// Checks the description, uploads the pixels and has the GPU make the mips.
+// Checks the description, uploads the pixels and has the GPU make the mips that are not among them.
 [[nodiscard]] core::Result<gpu::Texture> upload_texture(gpu::Device& device, const TextureDesc& desc);
 [[nodiscard]] core::Result<gpu::Texture> upload_texture(gpu::Device& device, const SkyCube& cube,
                                                         std::string_view name);

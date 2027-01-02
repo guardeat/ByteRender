@@ -29,7 +29,7 @@ Surface surface_at(SurfacePoint point) {
     const Material material = point.material;
     const vec4 color = sample_texture(material.base_color_texture, point.uv);
     const vec4 metallic_roughness = sample_texture(material.metallic_roughness_texture, point.uv);
-    vec3 normal = sample_texture(material.normal_texture, point.uv).xyz * 2.0 - 1.0;
+    vec3 normal = sample_normal(material.normal_texture, point.uv);
     normal.xy *= material.normal_strength;
 
     Surface surface;

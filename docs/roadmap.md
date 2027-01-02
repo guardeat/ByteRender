@@ -44,7 +44,7 @@ Nothing here is for one kind of game (architecture §13); water, shields or gras
 What is turned off costs nothing: measured against the version before.
 - [x] **Step 20 — Shadows of point and spot lights.** Off unless a light asks for them, shared by all views. Sample
   `13_lamps`.
-- [ ] **Step 21 — Compressed textures.** BC formats in ByteGPU (own commit there), then `TextureDesc`, captures and DDS
+- [x] **Step 21 — Compressed textures.** BC formats in ByteGPU (own commit there), then `TextureDesc`, captures and DDS
   files.
 - [ ] **Step 22 — Ambient occlusion.** Built in, one number on the camera, like bloom.
 

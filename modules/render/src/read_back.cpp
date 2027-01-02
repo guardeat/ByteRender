@@ -1,6 +1,7 @@
 #include "read_back.hpp"
 
 #include "asset_store.hpp"
+#include "texture_format.hpp"
 
 #include <bytee/gpu/cube.hpp>
 #include <bytee/render/detail/keep.hpp>
@@ -63,12 +64,18 @@ core::Result<PackedMesh> read_back(gpu::Device& device, const GeometryStore& geo
 
 core::Result<TexturePixels> read_back_texture(gpu::Device& device, gpu::TextureHandle texture) {
     const gpu::TextureInfo& info = device.info(texture);
+    const FormatAndContent is = from_gpu(info.format);
     TexturePixels result{.width = info.extent.width,
                          .height = info.extent.height,
-                         .content =
-                             info.format == gpu::Format::RGBA8Srgb ? TextureContent::Color : TextureContent::Data};
-    result.pixels.resize(std::size_t{result.width} * result.height * 4);
-    BYTEE_TRY(device.download(texture, result.pixels, {.before = k_texture_state, .after = k_texture_state}));
+                         .content = is.content,
+                         .format = is.format,
+                         .mip_count = info.mip_levels};
+    for (std::uint32_t mip = 0; mip < info.mip_levels; ++mip) {
+        const std::size_t offset = result.pixels.size();
+        result.pixels.resize(offset + gpu::image_size(info.format, gpu::mip_extent(info.extent, mip)));
+        BYTEE_TRY(device.download(texture, std::span{result.pixels}.subspan(offset),
+                                  {.region = {.mip_level = mip}, .before = k_texture_state, .after = k_texture_state}));
+    }
     return result;
 }
 

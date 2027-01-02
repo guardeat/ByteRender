@@ -12,6 +12,7 @@ add_library(bytee_render STATIC
     src/cascades.cpp
     src/color.cpp
     src/culling.cpp
+    src/dds.cpp
     src/default_textures.cpp
     src/draw_list.cpp
     src/explain.cpp
@@ -48,6 +49,7 @@ add_library(bytee_render STATIC
     src/sky_cube.cpp
     src/sky_light_pass.cpp
     src/static_group.cpp
+    src/texture_format.cpp
     src/texture_upload.cpp
     src/tone_map_pass.cpp
     src/upload_buffer.cpp

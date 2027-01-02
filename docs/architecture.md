@@ -163,6 +163,10 @@ ms for the picture (1920 x 1080, 4 samples per pixel).
 - Without a sky, the background color takes its place: it is seen, and it is the ambient light.
 - HDR inside, tone mapped at the end: colors up to 0.8 come out unchanged, brighter ones approach white. Exposure is one
   number of the camera.
+- **Compressed textures** (`TextureDesc::format`: BC1, BC3, BC5, BC7) take a quarter to an eighth of the memory and are
+  read faster. They come compressed, mips included: `read_dds()` describes what texture tools write, without copying. The
+  library compresses nothing itself, because a good job takes seconds per texture. BC because every desktop GPU has it,
+  Apple's too, so a game needs one set of files. Normal maps of two channels (BC5) work like others.
 - Tangents (for normal maps) are computed when a mesh does not bring any.
 
 **Models from glTF** (`bytee::render_gltf`, optional, on cgltf and stb_image):
@@ -209,7 +213,7 @@ Each its own commit there, made in the step that needs it.
 | `bytee_add_shaders` callable from other projects | Step 1 (done) |
 | Multisampled textures whose samples shaders can read, alpha to coverage | Step 8 (done) |
 | GPU timestamps: the render graph measures its passes | Step 11 (done) |
-| BC7 / ASTC textures | later: texture memory |
+| Block compressed textures (BC1, BC3, BC5, BC7) | Step 21 (done) |
 
 **Known limit:** on macOS ByteGPU can have about 1200 textures at once (MoltenVK). Enough to start; `add_texture` fails
 cleanly beyond it. Texture arrays are the way out if a game gets there.

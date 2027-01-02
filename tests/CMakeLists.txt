@@ -26,6 +26,7 @@ bytee_render_add_test_executable(bytee_render_tests
         test_cascades.cpp
         test_color.cpp
         test_culling.cpp
+        test_dds.cpp
         test_draw_list.cpp
         test_light_grid.cpp
         test_light_shadows.cpp
@@ -52,6 +53,7 @@ bytee_render_add_test_executable(bytee_render_image_tests
         image/test_bloom.cpp
         image/test_capture.cpp
         image/test_color_output.cpp
+        image/test_compressed_textures.cpp
         image/test_effects.cpp
         image/test_explain.cpp
         image/test_light_shadows.cpp
