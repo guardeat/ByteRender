@@ -35,7 +35,8 @@ Nothing here is for one kind of game (architecture §13); water, shields or gras
 - [x] **Step 16 — Effects.** The caller's passes between the scene and tone mapping, with the distance of everything.
   Sample `10_effects`: fog.
 - [x] **Step 17 — Bloom.** Built in, one number on the camera, made of Step 16's parts.
-- [ ] **Step 18 — Surfaces.** Materials with a GLSL function of the program's own; lighting stays the library's.
+- [x] **Step 18 — Surfaces.** Materials with a GLSL function of the program's own; lighting stays the library's.
+  Sample `11_surfaces`: molten rock, a force field, something that dissolves.
 - [ ] **Step 19 — Moving vertices.** The same functions may move vertices, shadows included.
 
 ByteRuntime's `runtime_render` can start after Step 7: from then on `Frame` only gains fields.

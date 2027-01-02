@@ -44,6 +44,9 @@ public:
     std::optional<Sky> sky;
     // Without a sky: what is seen where nothing is drawn, and the light that comes from there (ambient light); linear.
     math::Vec3 background{0.2f, 0.2f, 0.2f};
+    // Seconds since whenever, for surfaces that move (Surface). Start again now and then: after a day, a float cannot
+    // count single frames any more.
+    float time = 0.0f;
 
     // Forgets everything, also what is set directly.
     void clear() noexcept;

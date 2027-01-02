@@ -24,6 +24,8 @@ public:
     Scene& operator=(const Scene&) = delete;
     virtual ~Scene() = default;
 
+    // For the renderer, which is created first.
+    [[nodiscard]] virtual std::span<const render::Surface> surfaces() const { return {}; }
     // Makes what the scene needs of the GPU besides meshes and the like, before load(). Most need nothing.
     [[nodiscard]] virtual core::Result<void> create(gpu::Device& /*device*/) { return {}; }
     // Gives back what create() made, before the device goes.

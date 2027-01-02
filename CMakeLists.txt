@@ -19,6 +19,7 @@ if(APPLE AND BYTEE_RENDER_BUILD_SAMPLES)
 endif()
 include(bytee_render_compiler)
 include(bytee_render_dependencies)
+include(bytee_render_surfaces)
 
 if(PROJECT_IS_TOP_LEVEL)
     if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)

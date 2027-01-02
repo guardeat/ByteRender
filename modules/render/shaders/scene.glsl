@@ -26,6 +26,7 @@ struct Material {
     uint emissive_texture;
     float opacity;
     float alpha_cutoff;
+    vec4 parameters[4];
 };
 
 struct Cascade {
@@ -59,6 +60,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Vie
     float near_depth;
     uint light_count;
     uint sample_count;
+    float time;
 };
 
 layout(push_constant, scalar) uniform PushConstants {

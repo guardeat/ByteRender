@@ -6,17 +6,9 @@
 #include "keep.hpp"
 #include "lines.frag.hpp"
 #include "lines.vert.hpp"
-#include "mesh.frag.hpp"
-#include "mesh.vert.hpp"
-#include "mesh_masked.frag.hpp"
-#include "mesh_transparent.frag.hpp"
 #include "resolve.frag.hpp"
 #include "resolve_pass.hpp"
 #include "scene_pass.hpp"
-#include "shadow.vert.hpp"
-#include "shadow_masked.frag.hpp"
-#include "shadow_masked.vert.hpp"
-#include "shadow_pass.hpp"
 #include "skin.comp.hpp"
 #include "sky.frag.hpp"
 #include "sky.vert.hpp"
@@ -30,65 +22,6 @@
 namespace bytee::render::detail {
 
 namespace {
-
-gpu::CullMode cull_mode(DrawnSides sides) noexcept {
-    switch (sides) {
-    case DrawnSides::Front: return gpu::CullMode::Back;
-    case DrawnSides::Back: return gpu::CullMode::Front;
-    case DrawnSides::Both: return gpu::CullMode::None;
-    }
-    return gpu::CullMode::None;
-}
-
-std::span<const std::uint32_t> mesh_fragment_shader(AlphaMode alpha) noexcept {
-    switch (alpha) {
-    case AlphaMode::Opaque: return shaders::mesh_frag;
-    case AlphaMode::Masked: return shaders::mesh_masked_frag;
-    case AlphaMode::Transparent: return shaders::mesh_transparent_frag;
-    }
-    return shaders::mesh_frag;
-}
-
-core::Result<gpu::GraphicsPipeline> create_mesh_pipeline(gpu::Device& device, MeshVariant variant,
-                                                         std::uint32_t sample_count) {
-    const bool transparent = variant.alpha == AlphaMode::Transparent;
-    return device.create_graphics_pipeline({.vertex = {.spirv = shaders::mesh_vert},
-                                            .fragment = {.spirv = mesh_fragment_shader(variant.alpha)},
-                                            .color_formats = std::span{&k_light_format, 1},
-                                            .depth_format = k_depth_format,
-                                            .cull = cull_mode(variant.sides),
-                                            .depth = {.test = true, .write = !transparent},
-                                            .blend = transparent ? gpu::BlendMode::AlphaBlend : gpu::BlendMode::Opaque,
-                                            .sample_count = sample_count,
-                                            .alpha_to_coverage = variant.alpha == AlphaMode::Masked && sample_count > 1,
-                                            .debug_name = "mesh"});
-}
-
-core::Result<gpu::GraphicsPipeline> create_shadow_pipeline(gpu::Device& device, MeshVariant variant) {
-    const bool masked = variant.alpha == AlphaMode::Masked;
-    return device.create_graphics_pipeline(
-        {.vertex = {.spirv = masked ? std::span<const std::uint32_t>{shaders::shadow_masked_vert}
-                                    : std::span<const std::uint32_t>{shaders::shadow_vert}},
-         .fragment = {.spirv = masked ? std::span<const std::uint32_t>{shaders::shadow_masked_frag}
-                                      : std::span<const std::uint32_t>{}},
-         .depth_format = k_shadow_format,
-         .cull = cull_mode(variant.sides),
-         .depth = {.test = true, .write = true, .bias = {.constant = 8.0f, .slope = 2.0f}, .clamp = true},
-         .debug_name = "sun shadow"});
-}
-
-core::Result<void> create_mesh_pipelines(gpu::Device& device, std::uint32_t sample_count, Pipelines& pipelines) {
-    for (const AlphaMode alpha : {AlphaMode::Opaque, AlphaMode::Masked, AlphaMode::Transparent}) {
-        for (const DrawnSides sides : {DrawnSides::Front, DrawnSides::Back, DrawnSides::Both}) {
-            const MeshVariant variant{.alpha = alpha, .sides = sides};
-            BYTEE_TRY(keep(pipelines.mesh[variant.index()], create_mesh_pipeline(device, variant, sample_count)));
-            if (alpha != AlphaMode::Transparent) {
-                BYTEE_TRY(keep(pipelines.shadow[variant.index()], create_shadow_pipeline(device, variant)));
-            }
-        }
-    }
-    return {};
-}
 
 core::Result<gpu::GraphicsPipeline> create_tone_map_pipeline(gpu::Device& device, gpu::Format target_format) {
     return device.create_graphics_pipeline({.vertex = {.spirv = shaders::fullscreen_vert},
@@ -149,18 +82,19 @@ core::Result<void> check_sample_count(gpu::Device& device, std::uint32_t sample_
 
 } // namespace
 
-core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target_format, std::uint32_t sample_count) {
+core::Result<Pipelines> create_pipelines(gpu::Device& device, const RendererDesc& desc) {
+    const std::uint32_t sample_count = desc.sample_count;
     BYTEE_TRY(check_sample_count(device, sample_count));
     Pipelines pipelines;
-    BYTEE_TRY(create_mesh_pipelines(device, sample_count, pipelines));
+    BYTEE_TRY(keep(pipelines.mesh, create_mesh_pipelines(device, desc.surfaces, sample_count)));
     BYTEE_TRY(keep(pipelines.sky, create_sky_pipeline(device, sample_count)));
     BYTEE_TRY(keep(pipelines.sky_light, device.create_compute_pipeline({.shader = {.spirv = shaders::sky_light_comp},
                                                                         .debug_name = "sky light"})));
     BYTEE_TRY(keep(pipelines.resolve, create_resolve_pipeline(device)));
     BYTEE_TRY(keep(pipelines.bloom_down, create_bloom_pipeline(device, shaders::bloom_down_frag)));
     BYTEE_TRY(keep(pipelines.bloom_up, create_bloom_pipeline(device, shaders::bloom_up_frag)));
-    BYTEE_TRY(keep(pipelines.tone_map, create_tone_map_pipeline(device, target_format)));
-    BYTEE_TRY(keep(pipelines.lines, create_line_pipeline(device, target_format)));
+    BYTEE_TRY(keep(pipelines.tone_map, create_tone_map_pipeline(device, desc.target_format)));
+    BYTEE_TRY(keep(pipelines.lines, create_line_pipeline(device, desc.target_format)));
     BYTEE_TRY(keep(pipelines.skin,
                    device.create_compute_pipeline({.shader = {.spirv = shaders::skin_comp}, .debug_name = "skin"})));
     return pipelines;

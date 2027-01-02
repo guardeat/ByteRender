@@ -58,8 +58,8 @@ core::Error to_core(const platform::Error& error) {
 }
 
 core::Result<render::Renderer> create_loaded_renderer(gpu::Device& device, gpu::Format format, Scene& scene) {
-    core::Result<render::Renderer> renderer =
-        render::create_renderer(device, {.target_format = format, .frames_in_flight = k_frames_in_flight});
+    core::Result<render::Renderer> renderer = render::create_renderer(
+        device, {.target_format = format, .frames_in_flight = k_frames_in_flight, .surfaces = scene.surfaces()});
     if (!renderer) {
         return renderer;
     }

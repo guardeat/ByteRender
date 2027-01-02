@@ -50,8 +50,9 @@ struct GpuMaterial {
     std::uint32_t emissive_texture = 0;
     float opacity = 1.0f;
     float alpha_cutoff = 0.0f;
+    std::array<math::Vec4, 4> parameters;
 };
-static_assert(sizeof(GpuMaterial) == 60);
+static_assert(sizeof(GpuMaterial) == 124);
 
 // How shaders find an instance: which list it is in (the frame's own, or a static group's) and where. Packed in 32
 // bits.
@@ -107,7 +108,7 @@ struct GpuView {
     float near_depth = 0.0f;
     std::uint32_t light_count = 0;
     std::uint32_t sample_count = 0;
-    std::uint32_t padding = 0;
+    float time = 0.0f;
 };
 
 struct GpuDraw { // push constants

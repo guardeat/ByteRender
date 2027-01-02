@@ -240,9 +240,34 @@ effect, after the program's own. It scatters light instead of adding some: there
 surfaces stay exactly as they are, however strong it is (tested).
 
 **Surfaces** (`RendererDesc::surfaces`, `MaterialDesc::surface`) are functions in GLSL that decide what a material looks
-like at each place: color, roughness, normal, glow, opacity, from textures, four vectors of the material's own numbers
-and the frame's time. Light, shadows and reflections are then added as for any other material. They are named when the
-renderer is created, which makes their pipelines: rule "no pipeline later" holds.
+like at each place: color, roughness, normal, glow, opacity. The function gets the surface as the material describes it
+and changes what should be different, with the material's textures, four vectors of its own numbers, and the frame's
+time. Light, shadows and reflections are then added as for any other material, and a masked surface throws the shadow of
+what is there.
+
+```glsl
+// shield.glsl
+void make_surface(SurfacePoint point, inout Surface surface) {
+    const float edge = 1.0 - dot(point.normal, point.to_camera);
+    surface.emissive = point.material.parameters[0].rgb;
+    surface.opacity = edge * edge;
+}
+```
+```cmake
+bytee_render_add_surface(my_game shield FUNCTION shield.glsl)
+```
+```cpp
+#include "shield.surface.hpp"
+
+const std::array mine{surfaces::shield};
+auto renderer = render::create_renderer(device, {.target_format = format, .surfaces = mine});
+auto material = renderer->assets().add_material({.alpha_mode = render::AlphaMode::Transparent,
+                                                 .surface = surfaces::shield,
+                                                 .parameters = {{{0.2f, 0.7f, 1.0f, 0.0f}}}});
+```
+`create_renderer()` makes their pipelines, nine per surface and six for shadows, so the rule "no pipeline later" holds. A
+surface is named by what it is called, so a material from a file can name it, too (`SurfaceId{"shield"}`), and captures
+do.
 
 **Moving vertices**: a surface may also say where each vertex goes: waves, flags, grass in the wind, engines that
 shiver. The same function moves the shadow. The material says how far vertices go at most, so culling stays right.

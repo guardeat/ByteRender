@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace bytee::render::detail {
 
@@ -37,11 +38,8 @@ GpuMaterial to_gpu(const MaterialDesc& desc, const TexturePool& textures, const 
             .normal_texture = texture_index(desc.normal_texture, textures, defaults.flat_normal),
             .emissive_texture = texture_index(desc.emissive_texture, textures, defaults.white),
             .opacity = desc.opacity,
-            .alpha_cutoff = desc.alpha_cutoff};
-}
-
-Surface surface_of(const MaterialDesc& desc) noexcept {
-    return {.alpha = desc.alpha_mode, .two_sided = desc.two_sided, .opacity = desc.opacity};
+            .alpha_cutoff = desc.alpha_cutoff,
+            .parameters = desc.parameters};
 }
 
 } // namespace
@@ -58,8 +56,9 @@ core::Result<void> validate(const MaterialDesc& desc) {
     return {};
 }
 
-MaterialTable::MaterialTable(std::uint32_t capacity, const DefaultTextures& defaults)
-    : materials_(capacity) {
+MaterialTable::MaterialTable(std::uint32_t capacity, std::vector<SurfaceId> surfaces, const DefaultTextures& defaults)
+    : surfaces_(std::move(surfaces))
+    , materials_(capacity) {
     const TexturePool no_textures{0};
     gpu_materials_.push_back(to_gpu({.base_color = {0.5f, 0.5f, 0.5f}}, no_textures, defaults));
     slots_.push_back({.has_material = true}); // k_plain_material
@@ -72,7 +71,7 @@ MaterialId MaterialTable::add(const MaterialDesc& desc, const TexturePool& textu
         material.desc.debug_name = {}; // the caller's text; nothing here outlives it
         material.slot = take_slot();
         write(material.slot, to_gpu(desc, textures, defaults));
-        slots_[material.slot].surface = surface_of(desc);
+        slots_[material.slot].surface = traits_of(desc);
     }
     return id;
 }
@@ -83,7 +82,7 @@ void MaterialTable::set(MaterialId id, const MaterialDesc& desc, const TexturePo
         material->desc = desc;
         material->desc.debug_name = {};
         write(material->slot, to_gpu(desc, textures, defaults));
-        slots_[material->slot].surface = surface_of(desc);
+        slots_[material->slot].surface = traits_of(desc);
     }
 }
 
@@ -121,6 +120,10 @@ void MaterialTable::forget_texture(TextureId texture, const TexturePool& texture
     });
 }
 
+bool MaterialTable::has_surface(SurfaceId id) const noexcept {
+    return !id.is_valid() || std::ranges::contains(surfaces_, id);
+}
+
 std::uint32_t MaterialTable::slot(MaterialId id) const noexcept {
     const Material* material = materials_.try_get(id);
     return material != nullptr ? material->slot : k_plain_material;
@@ -134,6 +137,15 @@ const MaterialDesc* MaterialTable::find(MaterialId id) const noexcept {
 void MaterialTable::remove_static_user(std::uint32_t slot) {
     --slots_[slot].static_users;
     free_slot_if_unused(slot);
+}
+
+SurfaceTraits MaterialTable::traits_of(const MaterialDesc& desc) const noexcept {
+    SurfaceTraits traits{.alpha = desc.alpha_mode, .two_sided = desc.two_sided, .opacity = desc.opacity};
+    if (desc.surface.is_valid()) {
+        const auto place = std::ranges::find(surfaces_, desc.surface) - surfaces_.begin();
+        traits.surface = k_plain_surface + 1 + static_cast<std::uint32_t>(place);
+    }
+    return traits;
 }
 
 std::uint32_t MaterialTable::take_slot() {

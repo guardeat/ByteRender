@@ -15,7 +15,7 @@
 namespace bytee::render::detail {
 
 inline constexpr std::uint64_t k_capture_magic = 0x5041434545545942; // "BYTEECAP"
-inline constexpr std::uint32_t k_capture_version = 2;                // changes with everything below
+inline constexpr std::uint32_t k_capture_version = 3;                // changes with everything below
 
 // A Frame with its lists open to be filled.
 struct FrameContents {
@@ -26,6 +26,7 @@ struct FrameContents {
     std::optional<Sun> sun;
     std::optional<Sky> sky;
     math::Vec3 background;
+    float time = 0.0f;
     std::vector<Object> objects;
     std::vector<StaticGroupId> static_groups;
     std::vector<PosedObject> posed_objects;
@@ -142,6 +143,8 @@ void exchange(Stream_& stream, MaterialDesc& material) {
     stream.value(material.opacity);
     stream.value(material.alpha_cutoff);
     exchange(stream, material.two_sided);
+    stream.value(material.surface);
+    stream.value(material.parameters);
 }
 
 template <class Stream_>
@@ -207,6 +210,7 @@ void exchange(Stream_& stream, FrameContents& frame) {
     exchange_optional(stream, frame.sun);
     exchange_optional(stream, frame.sky);
     stream.value(frame.background);
+    stream.value(frame.time);
     exchange(stream, frame.objects);
     exchange_each(stream, frame.static_groups, [&](StaticGroupId& group) { stream.id(group); });
     exchange_each(stream, frame.posed_objects, [&](FrameContents::PosedObject& posed) {

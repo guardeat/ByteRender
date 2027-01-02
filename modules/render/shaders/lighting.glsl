@@ -1,7 +1,7 @@
 // How a surface answers to light: Lambert's diffuse and a GGX highlight, energy shared between them as in glTF. A light
 // of intensity 1 makes a white surface that faces it white: the 1 / pi of the usual formulas is part of the light.
 
-struct Surface {
+struct Reflector {
     vec3 position;
     vec3 normal;
     vec3 to_camera;
@@ -10,15 +10,15 @@ struct Surface {
     float roughness;
 };
 
-Surface make_surface(vec3 position, vec3 normal, vec3 to_camera, vec3 base_color, float metallic, float roughness) {
-    Surface surface;
-    surface.position = position;
-    surface.normal = normal;
-    surface.to_camera = to_camera;
-    surface.diffuse = base_color * (1.0 - metallic);
-    surface.specular = mix(vec3(0.04), base_color, metallic);
-    surface.roughness = max(roughness, 0.045); // a perfect mirror would show no highlight at all
-    return surface;
+Reflector make_reflector(vec3 position, vec3 normal, vec3 to_camera, vec3 base_color, float metallic, float roughness) {
+    Reflector reflector;
+    reflector.position = position;
+    reflector.normal = normal;
+    reflector.to_camera = to_camera;
+    reflector.diffuse = base_color * (1.0 - metallic);
+    reflector.specular = mix(vec3(0.04), base_color, metallic);
+    reflector.roughness = max(roughness, 0.045); // a perfect mirror would show no highlight at all
+    return reflector;
 }
 
 // Where the normal turns within a pixel, highlights are smaller than the pixel and would flicker: such surfaces count
@@ -32,32 +32,32 @@ float widened_roughness(float roughness, vec3 normal) {
 }
 
 // Light that reaches the camera from a light of intensity 1.
-vec3 reflect_light(Surface surface, vec3 to_light) {
-    const float n_dot_l = dot(surface.normal, to_light);
+vec3 reflect_light(Reflector reflector, vec3 to_light) {
+    const float n_dot_l = dot(reflector.normal, to_light);
     if (n_dot_l <= 0.0) {
         return vec3(0.0);
     }
-    const vec3 halfway = normalize(to_light + surface.to_camera);
-    const float n_dot_v = max(dot(surface.normal, surface.to_camera), 1e-4);
-    const float n_dot_h = clamp(dot(surface.normal, halfway), 0.0, 1.0);
-    const float v_dot_h = clamp(dot(surface.to_camera, halfway), 0.0, 1.0);
+    const vec3 halfway = normalize(to_light + reflector.to_camera);
+    const float n_dot_v = max(dot(reflector.normal, reflector.to_camera), 1e-4);
+    const float n_dot_h = clamp(dot(reflector.normal, halfway), 0.0, 1.0);
+    const float v_dot_h = clamp(dot(reflector.to_camera, halfway), 0.0, 1.0);
 
-    const float alpha = surface.roughness * surface.roughness;
+    const float alpha = reflector.roughness * reflector.roughness;
     const float alpha_squared = alpha * alpha;
     const float spread = n_dot_h * n_dot_h * (alpha_squared - 1.0) + 1.0;
     const float distribution = alpha_squared / (spread * spread);
     const float shadowing = 0.5 / (n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - alpha_squared) + alpha_squared) +
                                    n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - alpha_squared) + alpha_squared));
-    const vec3 fresnel = surface.specular + (1.0 - surface.specular) * pow(1.0 - v_dot_h, 5.0);
+    const vec3 fresnel = reflector.specular + (1.0 - reflector.specular) * pow(1.0 - v_dot_h, 5.0);
 
-    return (surface.diffuse * (1.0 - fresnel) + distribution * shadowing * fresnel) * n_dot_l;
+    return (reflector.diffuse * (1.0 - fresnel) + distribution * shadowing * fresnel) * n_dot_l;
 }
 
 // The part of light from everywhere that is mirrored to the camera (Karis' fit).
-vec3 mirrored_part(Surface surface) {
-    const float n_dot_v = max(dot(surface.normal, surface.to_camera), 0.0);
-    const vec4 r = surface.roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+vec3 mirrored_part(Reflector reflector) {
+    const float n_dot_v = max(dot(reflector.normal, reflector.to_camera), 0.0);
+    const vec4 r = reflector.roughness * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
     const float edge = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
     const vec2 scale_bias = vec2(-1.04, 1.04) * edge + r.zw;
-    return surface.specular * scale_bias.x + scale_bias.y;
+    return reflector.specular * scale_bias.x + scale_bias.y;
 }

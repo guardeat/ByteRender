@@ -33,7 +33,7 @@ template <std::invocable<ProblemKind> Function_>
     if (material == k_plain_material && object.material.is_valid()) {
         on_problem(ProblemKind::UnknownMaterial);
     }
-    const Surface& surface = assets.materials().surface(material);
+    const SurfaceTraits& surface = assets.materials().surface(material);
     return {.bounds = bounds,
             .batch = batch_key(object.mesh.index(), variant_of(surface, is_mirrored(object.transform))),
             .object = index,
@@ -49,7 +49,7 @@ template <std::invocable<ProblemKind> Function_>
         on_problem(ProblemKind::UnknownMesh);
         return {};
     }
-    const Surface& surface = assets.materials().surface(item.material_slot);
+    const SurfaceTraits& surface = assets.materials().surface(item.material_slot);
     return {.bounds = item.bounds,
             .batch = batch_key(item.mesh.index(), variant_of(surface, item.mirrored)),
             .object = index,

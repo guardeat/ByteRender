@@ -1,5 +1,6 @@
 // Frames written to a file and drawn again.
 
+#include "paint.surface.hpp"
 #include "render_fixture.hpp"
 
 #include <bytee/render/capture.hpp>
@@ -19,6 +20,7 @@
 namespace core = bytee::core;
 namespace math = bytee::math;
 namespace render = bytee::render;
+namespace surfaces = bytee::render::tests::surfaces;
 using bytee::render::tests::RenderFixture;
 using bytee::render::tests::Rgba8;
 using bytee::tests::Rgba8Image;
@@ -90,6 +92,25 @@ struct CaptureFixture : RenderFixture {
 };
 
 } // namespace
+
+TEST_CASE_FIXTURE(CaptureFixture, "Captures know surfaces, which the renderer must have") {
+    constexpr std::array k_surfaces{surfaces::paint};
+    renderer = make_renderer(device, 4, k_surfaces);
+    frame.time = 2.0f;
+    frame.add({.mesh = must(assets.add_mesh(render::make_box({0.5f, 0.5f, 0.5f}))),
+               .material = must(
+                   assets.add_material({.surface = surfaces::paint, .parameters = {{{}, {0.1f, 0.2f, 0.1f, 0.5f}}}}))});
+    const Rgba8Image original = draw(camera);
+    const TemporaryFile file{"surfaces.capture"};
+    REQUIRE(render::save_capture(file.path(), assets, frame, views).has_value());
+
+    renderer = make_renderer(device, 4, k_surfaces);
+    frame = must(render::load_capture(assets, file.path())).frame;
+    CHECK(std::ranges::equal(original.pixels, draw(camera).pixels));
+
+    renderer = make_renderer(device);
+    CHECK_FALSE(render::load_capture(assets, file.path()).has_value());
+}
 
 TEST_CASE_FIXTURE(CaptureFixture, "A captured frame looks exactly the same in another renderer") {
     fill_frame();

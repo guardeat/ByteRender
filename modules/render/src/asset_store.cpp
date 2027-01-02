@@ -50,14 +50,14 @@ core::Result<MeshSkin> create_skin(gpu::Device& device, const PackedSkin& skin) 
 } // namespace
 
 AssetStore::AssetStore(gpu::Device& device, DefaultTextures default_textures, const AssetLimits& limits,
-                       std::uint32_t frames_in_flight)
+                       std::vector<SurfaceId> surfaces, std::uint32_t frames_in_flight)
     : device_(device)
     , frames_in_flight_(frames_in_flight)
     , default_textures_(std::move(default_textures))
     , meshes_(limits.meshes)
     , textures_(limits.textures)
     , sky_textures_(limits.sky_textures)
-    , materials_(limits.materials, default_textures_)
+    , materials_(limits.materials, std::move(surfaces), default_textures_)
     , static_groups_(limits.static_groups) {}
 
 core::Result<MeshId> AssetStore::add_mesh(const MeshDesc& desc) {
@@ -194,7 +194,7 @@ core::Result<SkyTextureId> AssetStore::add_sky_texture(const SkyCube& cube, std:
 core::Result<MaterialId> AssetStore::add_material(const MaterialDesc& desc) {
     BYTEE_TRY(validate(desc));
     const std::scoped_lock lock{mutex_};
-    BYTEE_TRY(check_textures(desc));
+    BYTEE_TRY(check_references(desc));
     const MaterialId id = materials_.add(desc, textures_, default_textures_);
     if (!id.is_valid()) {
         return core::make_error(core::ErrorCode::LimitExceeded, "material '{}': there are already {} materials",
@@ -206,7 +206,7 @@ core::Result<MaterialId> AssetStore::add_material(const MaterialDesc& desc) {
 core::Result<void> AssetStore::set_material(MaterialId material, const MaterialDesc& desc) {
     BYTEE_TRY(validate(desc));
     const std::scoped_lock lock{mutex_};
-    BYTEE_TRY(check_textures(desc));
+    BYTEE_TRY(check_references(desc));
     materials_.set(material, desc, textures_, default_textures_);
     return {};
 }
@@ -281,7 +281,11 @@ void AssetStore::free_geometry(const GeometryRange& range) {
     geometry_.free(range);
 }
 
-core::Result<void> AssetStore::check_textures(const MaterialDesc& desc) const {
+core::Result<void> AssetStore::check_references(const MaterialDesc& desc) const {
+    if (!materials_.has_surface(desc.surface)) {
+        return core::make_error(core::ErrorCode::InvalidArgument,
+                                "material '{}': its surface is not one of RendererDesc::surfaces", desc.debug_name);
+    }
     for (const TextureId texture :
          {desc.base_color_texture, desc.metallic_roughness_texture, desc.normal_texture, desc.emissive_texture}) {
         if (texture.is_valid() && !textures_.contains(texture)) {
@@ -293,6 +297,7 @@ core::Result<void> AssetStore::check_textures(const MaterialDesc& desc) const {
 }
 
 core::Result<std::unique_ptr<AssetStore>> create_asset_store(gpu::Device& device, const AssetLimits& limits,
+                                                             std::vector<SurfaceId> surfaces,
                                                              std::uint32_t frames_in_flight) {
     core::Result<gpu::Texture> white = create_pixel(device, {0xFF, 0xFF, 0xFF, 0xFF}, "white");
     if (!white) {
@@ -304,7 +309,7 @@ core::Result<std::unique_ptr<AssetStore>> create_asset_store(gpu::Device& device
     }
     return std::make_unique<AssetStore>(
         device, DefaultTextures{.white = std::move(*white), .flat_normal = std::move(*flat_normal)}, limits,
-        frames_in_flight);
+        std::move(surfaces), frames_in_flight);
 }
 
 } // namespace bytee::render::detail

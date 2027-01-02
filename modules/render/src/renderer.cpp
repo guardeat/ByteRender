@@ -28,8 +28,8 @@ core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& 
     if (!fixed) {
         return std::move(fixed).error();
     }
-    core::Result<std::unique_ptr<detail::AssetStore>> store =
-        detail::create_asset_store(device, desc.limits, desc.frames_in_flight);
+    core::Result<std::unique_ptr<detail::AssetStore>> store = detail::create_asset_store(
+        device, desc.limits, {desc.surfaces.begin(), desc.surfaces.end()}, desc.frames_in_flight);
     if (!store) {
         return std::move(store).error();
     }

@@ -13,21 +13,28 @@ namespace bytee::render::detail {
 // Which sides of the triangles are drawn. A mirrored mesh (negative scale) shows the backs of its triangles.
 enum class DrawnSides : std::uint8_t { Front, Back, Both };
 
+inline constexpr std::uint32_t k_plain_surface = 0; // the library's own; the renderer's Surfaces follow
+
+inline constexpr std::size_t k_variants_per_surface = 9; // 3 alpha modes, 3 kinds of sides
+
 // Meshes that need another pipeline.
 struct MeshVariant {
     AlphaMode alpha = AlphaMode::Opaque;
     DrawnSides sides = DrawnSides::Front;
+    std::uint32_t surface = k_plain_surface; // place in the renderer's list
 
     [[nodiscard]] constexpr std::size_t index() const noexcept {
-        return static_cast<std::size_t>(alpha) * 3 + static_cast<std::size_t>(sides);
+        return std::size_t{surface} * k_variants_per_surface + static_cast<std::size_t>(alpha) * 3 +
+               static_cast<std::size_t>(sides);
     }
     friend constexpr bool operator==(const MeshVariant&, const MeshVariant&) noexcept = default;
 };
-inline constexpr std::size_t k_mesh_variant_count = 9;
 
 // The variant with this index().
 [[nodiscard]] constexpr MeshVariant variant_at(std::size_t index) noexcept {
-    return {.alpha = static_cast<AlphaMode>(index / 3), .sides = static_cast<DrawnSides>(index % 3)};
+    return {.alpha = static_cast<AlphaMode>(index % k_variants_per_surface / 3),
+            .sides = static_cast<DrawnSides>(index % 3),
+            .surface = static_cast<std::uint32_t>(index / k_variants_per_surface)};
 }
 
 [[nodiscard]] constexpr bool is_mirrored(const math::Transform& transform) noexcept {
@@ -35,19 +42,21 @@ inline constexpr std::size_t k_mesh_variant_count = 9;
 }
 
 // What drawing must know about a material before the GPU does.
-struct Surface {
+struct SurfaceTraits {
     AlphaMode alpha = AlphaMode::Opaque;
     bool two_sided = false;
     float opacity = 1.0f;
+    std::uint32_t surface = k_plain_surface;
 };
 
-[[nodiscard]] constexpr MeshVariant variant_of(const Surface& surface, bool mirrored) noexcept {
+[[nodiscard]] constexpr MeshVariant variant_of(const SurfaceTraits& surface, bool mirrored) noexcept {
     const DrawnSides one_side = mirrored ? DrawnSides::Back : DrawnSides::Front;
-    return {.alpha = surface.alpha, .sides = surface.two_sided ? DrawnSides::Both : one_side};
+    return {
+        .alpha = surface.alpha, .sides = surface.two_sided ? DrawnSides::Both : one_side, .surface = surface.surface};
 }
 
 // False: nothing of it can be seen.
-[[nodiscard]] constexpr bool shows(const Surface& surface, math::Vec4 tint) noexcept {
+[[nodiscard]] constexpr bool shows(const SurfaceTraits& surface, math::Vec4 tint) noexcept {
     return surface.alpha != AlphaMode::Transparent || surface.opacity * tint.w > 0.0f;
 }
 

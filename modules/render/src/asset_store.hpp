@@ -19,6 +19,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace bytee::render::detail {
 
@@ -86,7 +87,7 @@ public:
     };
 
     AssetStore(gpu::Device& device, DefaultTextures default_textures, const AssetLimits& limits,
-               std::uint32_t frames_in_flight);
+               std::vector<SurfaceId> surfaces, std::uint32_t frames_in_flight);
 
     [[nodiscard]] gpu::Device& device() const noexcept { return device_; }
 
@@ -121,11 +122,13 @@ private:
     void release_materials(std::span<const StaticItem> items);
     // Regions and items; nothing on the GPU yet, and no materials either.
     [[nodiscard]] core::Result<StaticGroup> prepare_static_group(std::span<const Object> objects) const;
-    // The material's textures all exist (the caller holds the lock).
-    [[nodiscard]] core::Result<void> check_textures(const MaterialDesc& desc) const;
+    // All that the material names exists (the caller holds the lock).
+    [[nodiscard]] core::Result<void> check_references(const MaterialDesc& desc) const;
 };
 
-[[nodiscard]] core::Result<std::unique_ptr<AssetStore>>
-create_asset_store(gpu::Device& device, const AssetLimits& limits, std::uint32_t frames_in_flight);
+[[nodiscard]] core::Result<std::unique_ptr<AssetStore>> create_asset_store(gpu::Device& device,
+                                                                           const AssetLimits& limits,
+                                                                           std::vector<SurfaceId> surfaces,
+                                                                           std::uint32_t frames_in_flight);
 
 } // namespace bytee::render::detail

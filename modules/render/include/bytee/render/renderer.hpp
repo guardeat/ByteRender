@@ -10,6 +10,7 @@
 #include <bytee/render/frame.hpp>
 #include <bytee/render/parallel_for.hpp>
 #include <bytee/render/report.hpp>
+#include <bytee/render/surface.hpp>
 
 #include <cstdint>
 #include <memory>
@@ -32,6 +33,9 @@ struct RendererDesc {
     // Texels per side of each of the four shadow maps a view has where the sun shines: 64 to 8192. Twice as many make
     // shadows twice as sharp, for four times the memory (at 2048: 64 MB per view).
     std::uint32_t shadow_resolution = 2048;
+    // The program's own ways for materials to look, for MaterialDesc::surface; at most k_max_surfaces. Read by
+    // create_renderer() only. Each takes some milliseconds to compile.
+    std::span<const Surface> surfaces;
     AssetLimits limits;
 };
 

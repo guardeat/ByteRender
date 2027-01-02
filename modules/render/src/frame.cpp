@@ -14,6 +14,7 @@ void Frame::clear() noexcept {
     sun.reset();
     sky.reset();
     background = Frame{}.background;
+    time = 0.0f;
 }
 
 void Frame::add(const Object& object, std::span<const math::Mat4> joints) {

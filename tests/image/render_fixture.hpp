@@ -79,8 +79,10 @@ struct RenderFixture : bytee::tests::DeviceFixture {
         return images;
     }
 
-    [[nodiscard]] static Renderer make_renderer(gpu::Device& device, std::uint32_t sample_count = 4) {
-        return must(create_renderer(device, {.target_format = k_format, .sample_count = sample_count}));
+    [[nodiscard]] static Renderer make_renderer(gpu::Device& device, std::uint32_t sample_count = 4,
+                                                std::span<const Surface> surfaces = {}) {
+        return must(
+            create_renderer(device, {.target_format = k_format, .sample_count = sample_count, .surfaces = surfaces}));
     }
 };
 

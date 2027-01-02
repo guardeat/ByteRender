@@ -24,6 +24,7 @@ add_library(bytee_render STATIC
     src/line_pass.cpp
     src/material_table.cpp
     src/mesh_data.cpp
+    src/mesh_pipelines.cpp
     src/mesh_recorder.cpp
     src/packed_mesh.cpp
     src/picture.cpp

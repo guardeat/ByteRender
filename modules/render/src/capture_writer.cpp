@@ -108,6 +108,7 @@ FrameContents contents_of(const Frame& frame) {
     FrameContents contents{.sun = frame.sun,
                            .sky = frame.sky,
                            .background = frame.background,
+                           .time = frame.time,
                            .objects = copy(frame.objects()),
                            .static_groups = copy(frame.static_groups()),
                            .line_vertices = copy(frame.line_vertices()),

@@ -76,6 +76,7 @@ core::Result<void> CaptureLoader::load_frame() {
     frame.sun = contents.sun;
     frame.sky = contents.sky;
     frame.background = contents.background;
+    frame.time = contents.time;
     for (const Object& object : contents.objects) {
         frame.add(object);
     }

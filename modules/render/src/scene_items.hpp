@@ -3,6 +3,7 @@
 #include "mesh_draw.hpp"
 
 #include <bytee/render/bounds.hpp>
+#include <bytee/render/surface.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -25,9 +26,16 @@ struct SceneItem {
     bool is_drawn = false; // no: there is something wrong with it, or it is fully transparent
 };
 
+inline constexpr std::uint32_t k_mesh_slot_bits = 22;
+
 // `mesh_slot`: a small number that only this mesh has.
 [[nodiscard]] constexpr std::uint32_t batch_key(std::uint32_t mesh_slot, MeshVariant variant) noexcept {
-    return static_cast<std::uint32_t>(mesh_slot * k_mesh_variant_count + variant.index());
+    return static_cast<std::uint32_t>(variant.index() << k_mesh_slot_bits) | mesh_slot;
+}
+static_assert((k_max_surfaces + 1) * k_variants_per_surface <= 1u << (32 - k_mesh_slot_bits));
+
+[[nodiscard]] constexpr MeshVariant variant_of_key(std::uint32_t key) noexcept {
+    return variant_at(key >> k_mesh_slot_bits);
 }
 
 // Objects that are drawn with one command.
@@ -49,7 +57,7 @@ private:
     std::size_t item_count_ = 0;
     std::vector<Batch> batches_;
     std::vector<std::uint32_t> draw_order_;
-    std::vector<BatchEntry> batch_of_key_;
+    std::vector<std::vector<BatchEntry>> batch_entries_; // by variant, then by mesh
     std::uint64_t frame_ = 0;
 
 public:
@@ -66,16 +74,15 @@ public:
             }
             BatchEntry& entry = batch_entry(item.batch);
             if (entry.frame != frame_) {
-                const MeshVariant variant = variant_at(item.batch % k_mesh_variant_count);
-                entry = {.frame = frame_, .batch = add_batch({.geometry = geometry_of(item), .variant = variant})};
+                const Batch batch{.geometry = geometry_of(item), .variant = variant_of_key(item.batch)};
+                entry = {.frame = frame_, .batch = add_batch(batch)};
             }
             item.batch = entry.batch;
         }
     }
     // An object with vertices of its own: nothing else is drawn with it.
     void add_alone(SceneItem item, const MeshGeometry& geometry) {
-        const MeshVariant variant = variant_at(item.batch % k_mesh_variant_count);
-        item.batch = add_batch({.geometry = geometry, .variant = variant});
+        item.batch = add_batch({.geometry = geometry, .variant = variant_of_key(item.batch)});
         add(1)[0] = item;
     }
     void finish(); // sorts the batches: few changes of pipeline, then of buffers
@@ -94,10 +101,16 @@ private:
         return static_cast<std::uint32_t>(batches_.size() - 1);
     }
     [[nodiscard]] BatchEntry& batch_entry(std::uint32_t key) {
-        if (batch_of_key_.size() <= key) {
-            batch_of_key_.resize(std::max(std::size_t{key} + 1, batch_of_key_.size() * 2));
+        const std::size_t variant = key >> k_mesh_slot_bits;
+        const std::size_t mesh_slot = key & ((1u << k_mesh_slot_bits) - 1);
+        if (batch_entries_.size() <= variant) {
+            batch_entries_.resize(variant + 1);
         }
-        return batch_of_key_[key];
+        std::vector<BatchEntry>& entries = batch_entries_[variant];
+        if (entries.size() <= mesh_slot) {
+            entries.resize(std::max(mesh_slot + 1, entries.size() * 2));
+        }
+        return entries[mesh_slot];
     }
 };
 

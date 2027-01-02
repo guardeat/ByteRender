@@ -2,7 +2,9 @@
 
 #include <bytee/math/vec.hpp>
 #include <bytee/render/ids.hpp>
+#include <bytee/render/surface.hpp>
 
+#include <array>
 #include <cstdint>
 #include <string_view>
 
@@ -31,6 +33,9 @@ struct MaterialDesc {
     float opacity = 1.0f;
     float alpha_cutoff = 0.5f; // of AlphaMode::Masked
     bool two_sided = false;    // seen from behind, too: leaves, cloth
+    // How it looks beyond that, if the program has a function for it: one of RendererDesc::surfaces.
+    SurfaceId surface;
+    std::array<math::Vec4, 4> parameters; // for that function; they mean what it makes of them
     std::string_view debug_name;
 };
 
