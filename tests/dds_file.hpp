@@ -35,7 +35,7 @@ struct DdsFile {
         header[32] = format;
         header[33] = 3; // two dimensions
         header[35] = array_size;
-        const auto words = std::as_bytes(std::span{header}.first(is_newer ? 37 : 32));
+        const auto words = std::as_bytes(std::span{header}.first(is_newer ? 37u : 32u));
         std::vector<std::byte> file{words.begin(), words.end()};
         file.insert(file.end(), pixels.begin(), pixels.end());
         return file;

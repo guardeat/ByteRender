@@ -78,11 +78,11 @@ TEST_CASE("Around a point light every place is in the map of its direction, and 
         const float distance = 1.55f + 1.4f * fraction(engine); // 0.15 to 2.95
         const math::Vec3 place = math::Vec3{0.0f, 0.0f, -5.0f} + direction * distance;
         const math::Vec3 size{math::abs(direction.x), math::abs(direction.y), math::abs(direction.z)};
-        std::size_t map = direction.z > 0.0f ? 4 : 5; // as shaders/light_shadow.glsl chooses it
+        std::size_t map = direction.z > 0.0f ? 4u : 5u; // as shaders/light_shadow.glsl chooses it
         if (size.x >= size.y && size.x >= size.z) {
-            map = direction.x > 0.0f ? 0 : 1;
+            map = direction.x > 0.0f ? 0u : 1u;
         } else if (size.y >= size.z) {
-            map = direction.y > 0.0f ? 2 : 3;
+            map = direction.y > 0.0f ? 2u : 3u;
         }
         const detail::LightShadowMap& seen = shadows.maps()[map];
         const math::Vec4 clip = seen.world_to_shadow * math::Vec4{place.x, place.y, place.z, 1.0f};

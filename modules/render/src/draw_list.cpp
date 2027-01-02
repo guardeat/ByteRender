@@ -64,7 +64,7 @@ void DrawList::cull(std::span<const SceneItem> items, std::span<const std::uint3
     visible_count_ = 0;
     for (const std::uint32_t candidate : candidates) {
         visible_items_[visible_count_] = candidate;
-        visible_count_ += test_sphere(volume, items[candidate].bounds).visible() ? 1 : 0;
+        visible_count_ += test_sphere(volume, items[candidate].bounds).visible() ? 1u : 0u;
     }
 }
 
