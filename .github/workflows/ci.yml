@@ -22,20 +22,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [debug, release, asan]
-    name: Linux ${{ matrix.preset }} (GCC 15, lavapipe)
+        preset: [debug, release]
+        compiler: [g++]
+        # Clang's sanitizers name all functions in their reports, which the leak suppressions go by; GCC's do not.
+        include:
+          - {preset: asan, compiler: clang++}
+    name: Linux ${{ matrix.preset }} (${{ matrix.compiler }}, lavapipe)
     env:
-      CXX: g++
+      CXX: ${{ matrix.compiler }}
     steps:
       - uses: actions/checkout@v5
-      # llvm: its symbolizer names the functions in sanitizer reports, which the suppressions go by.
       - run: >-
           apt-get update && apt-get install -y --no-install-recommends cmake make pkgconf
-          glslang-tools libvulkan1 vulkan-validationlayers vulkan-tools mesa-vulkan-drivers llvm
+          glslang-tools libvulkan1 vulkan-validationlayers vulkan-tools mesa-vulkan-drivers
+          clang libclang-rt-dev llvm
           libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libwayland-dev libwayland-bin
           libxkbcommon-dev wayland-protocols
       - run: vulkaninfo --summary
-      - run: cmake --preset ${{ matrix.preset }}
+      # The samples are built by the other two.
+      - run: cmake --preset ${{ matrix.preset }} -DBYTEE_RENDER_BUILD_SAMPLES=${{ matrix.preset != 'asan' && 'ON' || 'OFF' }}
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 4 -- -k
       - run: LSAN_OPTIONS="suppressions=$PWD/build/${{ matrix.preset }}/_deps/bytegpu-src/tools/sanitizers/lsan.supp" ctest --preset ${{ matrix.preset }}
 
