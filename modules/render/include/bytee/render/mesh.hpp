@@ -48,6 +48,7 @@ struct MeshData {
 // Shapes around the origin. Each covers the whole texture once (a box: once per face).
 [[nodiscard]] MeshData make_box(math::Vec3 half_size);
 [[nodiscard]] MeshData make_sphere(float radius, std::uint32_t rings = 16, std::uint32_t segments = 32);
-[[nodiscard]] MeshData make_plane(math::Vec2 half_size); // facing up (+Y)
+// Facing up (+Y). `cells`: squares per side; more than one is for surfaces that bend it (Surface).
+[[nodiscard]] MeshData make_plane(math::Vec2 half_size, std::uint32_t cells = 1);
 
 } // namespace bytee::render

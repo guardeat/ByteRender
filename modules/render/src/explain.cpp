@@ -26,10 +26,11 @@ Visibility explain_object(const Object& object, std::optional<std::span<const ma
     if (!detail::is_finite(bounds)) {
         return Visibility::InvalidTransform;
     }
-    if (!detail::shows(assets.materials().surface(assets.materials().slot(object.material)), object.tint)) {
+    const detail::SurfaceTraits& surface = assets.materials().surface(assets.materials().slot(object.material));
+    if (!detail::shows(surface, object.tint)) {
         return Visibility::FullyTransparent;
     }
-    const detail::SphereTest test = detail::test_sphere(volume, bounds);
+    const detail::SphereTest test = detail::test_sphere(volume, detail::widened(bounds, surface.max_offset));
     if (!test.in_front) {
         return Visibility::BehindCamera;
     }

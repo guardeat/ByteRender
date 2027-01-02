@@ -1,19 +1,17 @@
 #pragma once
 // Made by bytee_render_add_surface().
 
-#include "@name@_masked.frag.hpp"
-#include "@name@_opaque.frag.hpp"
-#include "@name@_shadow.frag.hpp"
-#include "@name@_transparent.frag.hpp"
-
+@includes@
 #include <bytee/render/surface.hpp>
 
 namespace @arg_NAMESPACE@ {
 
-inline constexpr ::bytee::render::Surface @name@{.name = "@name@",
-                                                 .opaque = @name@_opaque_frag,
-                                                 .masked = @name@_masked_frag,
-                                                 .transparent = @name@_transparent_frag,
-                                                 .shadow = @name@_shadow_frag};
+inline constexpr ::bytee::render::Surface @name@{
+    .name = "@name@",
+    .opaque = @name@_opaque_frag,
+    .masked = @name@_masked_frag,
+    .transparent = @name@_transparent_frag,
+    .shadow = @name@_shadow_frag,
+@vertex_shaders@};
 
 } // namespace @arg_NAMESPACE@

@@ -87,7 +87,7 @@ public:
     };
 
     AssetStore(gpu::Device& device, DefaultTextures default_textures, const AssetLimits& limits,
-               std::vector<SurfaceId> surfaces, std::uint32_t frames_in_flight);
+               std::vector<KnownSurface> surfaces, std::uint32_t frames_in_flight);
 
     [[nodiscard]] gpu::Device& device() const noexcept { return device_; }
 
@@ -128,7 +128,7 @@ private:
 
 [[nodiscard]] core::Result<std::unique_ptr<AssetStore>> create_asset_store(gpu::Device& device,
                                                                            const AssetLimits& limits,
-                                                                           std::vector<SurfaceId> surfaces,
+                                                                           std::vector<KnownSurface> surfaces,
                                                                            std::uint32_t frames_in_flight);
 
 } // namespace bytee::render::detail

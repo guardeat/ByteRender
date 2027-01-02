@@ -47,6 +47,7 @@ struct SurfaceTraits {
     bool two_sided = false;
     float opacity = 1.0f;
     std::uint32_t surface = k_plain_surface;
+    float max_offset = 0.0f; // of its vertices, in the world
 };
 
 [[nodiscard]] constexpr MeshVariant variant_of(const SurfaceTraits& surface, bool mirrored) noexcept {

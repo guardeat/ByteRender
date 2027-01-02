@@ -36,6 +36,9 @@ struct MaterialDesc {
     // How it looks beyond that, if the program has a function for it: one of RendererDesc::surfaces.
     SurfaceId surface;
     std::array<math::Vec4, 4> parameters; // for that function; they mean what it makes of them
+    // How far the surface moves vertices at most, in world units; it cannot move them farther. Objects count as so much
+    // larger when it is decided what is in view: no more than needed. Above 0 if the surface moves vertices.
+    float max_offset = 0.0f;
     std::string_view debug_name;
 };
 

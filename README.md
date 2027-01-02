@@ -26,10 +26,11 @@ renderer->draw(graph, frame, {.camera = render::camera_looking_at({0, 2, 5}, {0,
   thread and half that on four, [measured](docs/architecture.md#6-drawing-much-with-little). Nothing is compiled while the game runs.
 - **It can say why something is not on screen**: `render::explain(...)`.
 - **Open where games differ**: your own effects between the scene and tone mapping, as ordinary passes; your
-  own surfaces, a small GLSL function for what a material looks like, lit and shadowed like all others.
+  own surfaces, a small GLSL function for what a material looks like, lit and shadowed like all others,
+  and for how its vertices move: shields, lava, waves, flags, grass.
 - glTF models in one call (`bytee::render_gltf`), skinned characters, objects that never move, debug lines.
 
-All steps of the first roadmap are done. The API may still change.
+All steps of the roadmap are done. The API may still change.
 
 - Rules: [`CLAUDE.md`](CLAUDE.md)
 - Design: [`docs/architecture.md`](docs/architecture.md)

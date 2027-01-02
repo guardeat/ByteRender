@@ -51,8 +51,9 @@ struct GpuMaterial {
     float opacity = 1.0f;
     float alpha_cutoff = 0.0f;
     std::array<math::Vec4, 4> parameters;
+    float max_offset = 0.0f;
 };
-static_assert(sizeof(GpuMaterial) == 124);
+static_assert(sizeof(GpuMaterial) == 128);
 
 // How shaders find an instance: which list it is in (the frame's own, or a static group's) and where. Packed in 32
 // bits.

@@ -39,7 +39,8 @@ GpuMaterial to_gpu(const MaterialDesc& desc, const TexturePool& textures, const 
             .emissive_texture = texture_index(desc.emissive_texture, textures, defaults.white),
             .opacity = desc.opacity,
             .alpha_cutoff = desc.alpha_cutoff,
-            .parameters = desc.parameters};
+            .parameters = desc.parameters,
+            .max_offset = desc.max_offset};
 }
 
 } // namespace
@@ -53,10 +54,15 @@ core::Result<void> validate(const MaterialDesc& desc) {
             "material '{}': a negative color, or metallic, roughness, opacity or alpha_cutoff outside 0 to 1",
             desc.debug_name);
     }
+    if (!std::isfinite(desc.max_offset) || desc.max_offset < 0.0f) {
+        return core::make_error(core::ErrorCode::InvalidArgument, "material '{}': max_offset is {}", desc.debug_name,
+                                desc.max_offset);
+    }
     return {};
 }
 
-MaterialTable::MaterialTable(std::uint32_t capacity, std::vector<SurfaceId> surfaces, const DefaultTextures& defaults)
+MaterialTable::MaterialTable(std::uint32_t capacity, std::vector<KnownSurface> surfaces,
+                             const DefaultTextures& defaults)
     : surfaces_(std::move(surfaces))
     , materials_(capacity) {
     const TexturePool no_textures{0};
@@ -120,8 +126,21 @@ void MaterialTable::forget_texture(TextureId texture, const TexturePool& texture
     });
 }
 
-bool MaterialTable::has_surface(SurfaceId id) const noexcept {
-    return !id.is_valid() || std::ranges::contains(surfaces_, id);
+core::Result<void> MaterialTable::check_surface(const MaterialDesc& desc) const {
+    if (!desc.surface.is_valid()) {
+        return {};
+    }
+    const auto surface = std::ranges::find(surfaces_, desc.surface, &KnownSurface::id);
+    if (surface == surfaces_.end()) {
+        return core::make_error(core::ErrorCode::InvalidArgument,
+                                "material '{}': its surface is not one of RendererDesc::surfaces", desc.debug_name);
+    }
+    if (surface->moves_vertices && desc.max_offset == 0.0f) {
+        return core::make_error(core::ErrorCode::InvalidArgument,
+                                "material '{}': its surface moves vertices, so max_offset must say how far at most",
+                                desc.debug_name);
+    }
+    return {};
 }
 
 std::uint32_t MaterialTable::slot(MaterialId id) const noexcept {
@@ -140,9 +159,10 @@ void MaterialTable::remove_static_user(std::uint32_t slot) {
 }
 
 SurfaceTraits MaterialTable::traits_of(const MaterialDesc& desc) const noexcept {
-    SurfaceTraits traits{.alpha = desc.alpha_mode, .two_sided = desc.two_sided, .opacity = desc.opacity};
+    SurfaceTraits traits{
+        .alpha = desc.alpha_mode, .two_sided = desc.two_sided, .opacity = desc.opacity, .max_offset = desc.max_offset};
     if (desc.surface.is_valid()) {
-        const auto place = std::ranges::find(surfaces_, desc.surface) - surfaces_.begin();
+        const auto place = std::ranges::find(surfaces_, desc.surface, &KnownSurface::id) - surfaces_.begin();
         traits.surface = k_plain_surface + 1 + static_cast<std::uint32_t>(place);
     }
     return traits;

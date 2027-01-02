@@ -1,6 +1,7 @@
 #pragma once
 
 #include "asset_store.hpp"
+#include "culling.hpp"
 #include "mesh_data.hpp"
 #include "scene_items.hpp"
 
@@ -34,7 +35,7 @@ template <std::invocable<ProblemKind> Function_>
         on_problem(ProblemKind::UnknownMaterial);
     }
     const SurfaceTraits& surface = assets.materials().surface(material);
-    return {.bounds = bounds,
+    return {.bounds = widened(bounds, surface.max_offset),
             .batch = batch_key(object.mesh.index(), variant_of(surface, is_mirrored(object.transform))),
             .object = index,
             .is_drawn = shows(surface, object.tint)};
@@ -50,7 +51,7 @@ template <std::invocable<ProblemKind> Function_>
         return {};
     }
     const SurfaceTraits& surface = assets.materials().surface(item.material_slot);
-    return {.bounds = item.bounds,
+    return {.bounds = widened(item.bounds, surface.max_offset),
             .batch = batch_key(item.mesh.index(), variant_of(surface, item.mirrored)),
             .object = index,
             .instance = instance_ref(list, index),

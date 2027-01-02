@@ -37,7 +37,8 @@ Nothing here is for one kind of game (architecture §13); water, shields or gras
 - [x] **Step 17 — Bloom.** Built in, one number on the camera, made of Step 16's parts.
 - [x] **Step 18 — Surfaces.** Materials with a GLSL function of the program's own; lighting stays the library's.
   Sample `11_surfaces`: molten rock, a force field, something that dissolves.
-- [ ] **Step 19 — Moving vertices.** The same functions may move vertices, shadows included.
+- [x] **Step 19 — Moving vertices.** Surfaces may move the vertices of their meshes, shadows included. Sample
+  `12_island`: a sea with things that float on it, a flag, grass.
 
 ByteRuntime's `runtime_render` can start after Step 7: from then on `Frame` only gains fields.
 

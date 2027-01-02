@@ -32,6 +32,12 @@ struct CullVolume {
     bool shows_transparent = true; // no: light passes through it
 };
 
+// Around the same things, if each of them may move by `offset`.
+[[nodiscard]] constexpr Sphere widened(Sphere sphere, float offset) noexcept {
+    sphere.radius += offset;
+    return sphere;
+}
+
 [[nodiscard]] CullVolume camera_volume(const Camera& camera, float aspect, std::uint32_t height_in_pixels) noexcept;
 
 // `a && b` without a branch: those the processor cannot foresee cost more than the tests themselves.

@@ -33,7 +33,8 @@ struct StaticGroup {
     std::uint64_t instances_address = 0;
     std::vector<StaticRegion> regions;
     std::vector<StaticItem> items;
-    std::vector<Object> objects; // the same objects as they were given: not read while drawing
+    std::vector<std::uint32_t> material_slots; // of all items, each once
+    std::vector<Object> objects;               // the same objects as they were given: not read while drawing
 };
 
 inline constexpr std::uint32_t k_max_region_objects = 128;

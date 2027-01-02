@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <format>
 #include <random>
 #include <span>
 #include <string>
@@ -27,14 +28,15 @@ using bytee::tests::Rgba8Image;
 
 namespace {
 
-// Gone when the test ends. Tests run at the same time: each has a name of its own.
+// Gone when the test ends. Tests of several builds may run at the same time: a random number keeps them apart.
 class TemporaryFile {
 private:
     std::filesystem::path path_;
 
 public:
     explicit TemporaryFile(const std::string& name)
-        : path_(std::filesystem::temp_directory_path() / ("bytee_render_" + name)) {}
+        : path_(std::filesystem::temp_directory_path() /
+                std::format("bytee_render_{:08x}_{}", std::random_device{}(), name)) {}
     ~TemporaryFile() {
         std::error_code ignored;
         std::filesystem::remove(path_, ignored);

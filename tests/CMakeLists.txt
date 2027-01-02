@@ -33,7 +33,7 @@ target_include_directories(bytee_render_tests PRIVATE "${PROJECT_SOURCE_DIR}/mod
 bytee_render_add_test_executable(bytee_render_image_tests
     SOURCES image/test_alpha.cpp image/test_antialiasing.cpp image/test_bloom.cpp image/test_capture.cpp
             image/test_color_output.cpp image/test_effects.cpp image/test_explain.cpp image/test_lights.cpp image/test_lines.cpp
-            image/test_materials.cpp image/test_objects.cpp image/test_shadows.cpp image/test_skinning.cpp
+            image/test_materials.cpp image/test_moving_vertices.cpp image/test_objects.cpp image/test_shadows.cpp image/test_skinning.cpp
             image/test_sky.cpp image/test_static_groups.cpp image/test_surfaces.cpp image/test_threads.cpp
     LIBRARIES bytee::render
     LABELS gpu
@@ -43,11 +43,13 @@ target_include_directories(bytee_render_image_tests PRIVATE "${CMAKE_CURRENT_SOU
 bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::tests::shaders
     SOURCES shaders/filter.frag shaders/fullscreen.vert shaders/solid.frag
 )
-foreach(name IN ITEMS paint halves)
-    bytee_render_add_surface(bytee_render_image_tests ${name} FUNCTION shaders/${name}.glsl
-        NAMESPACE bytee::render::tests::surfaces
-    )
-endforeach()
+set(surface_namespace NAMESPACE bytee::render::tests::surfaces)
+bytee_render_add_surface(bytee_render_image_tests paint FUNCTION shaders/paint.glsl ${surface_namespace})
+bytee_render_add_surface(bytee_render_image_tests halves FUNCTION shaders/halves.glsl ${surface_namespace})
+bytee_render_add_surface(bytee_render_image_tests shift VERTEX_FUNCTION shaders/shift.glsl ${surface_namespace})
+bytee_render_add_surface(bytee_render_image_tests painted_shift
+    FUNCTION shaders/paint.glsl VERTEX_FUNCTION shaders/shift.glsl ${surface_namespace}
+)
 
 if(TARGET bytee::render_gltf)
     bytee_render_add_test_executable(bytee_render_gltf_tests

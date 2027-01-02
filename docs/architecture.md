@@ -269,5 +269,24 @@ auto material = renderer->assets().add_material({.alpha_mode = render::AlphaMode
 surface is named by what it is called, so a material from a file can name it, too (`SurfaceId{"shield"}`), and captures
 do.
 
-**Moving vertices**: a surface may also say where each vertex goes: waves, flags, grass in the wind, engines that
-shiver. The same function moves the shadow. The material says how far vertices go at most, so culling stays right.
+**Moving vertices**: a surface may also have a function for where each vertex goes: waves, flags, grass in the wind,
+engines that shiver. Either function can be left out; both read the same parameters and the same time.
+
+```glsl
+void move_vertex(MeshVertex mesh, inout Vertex vertex) { // vertex: in the world, where the object's transform puts it
+    vertex.position.y += 0.2 * sin(vertex.position.x + mesh.time);
+}
+```
+```cmake
+bytee_render_add_surface(my_game sea FUNCTION sea.glsl VERTEX_FUNCTION sea_vertex.glsl)
+```
+```cpp
+assets.add_material({.surface = surfaces::sea, .max_offset = 0.2f});
+```
+The same function moves the shadow. `max_offset` says how far vertices go at most: objects count as so much larger when it
+is decided what is in view. It is a limit, not a promise: the shader holds vertices back at it, so nothing ever vanishes
+because a function went farther than was said. Forgetting it is an error, not a picture without waves. A mesh bends only
+where it has vertices: `make_plane(size, cells)`.
+
+What the CPU must know of it (the height of a wave under a boat) it computes itself, with the same formula; sample
+`12_island` does.

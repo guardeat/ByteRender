@@ -86,7 +86,9 @@ void VisibleScene::add_skinned_objects(const Frame& frame, std::span<const CullV
             count_problem(problems, ProblemKind::WrongJointCount, object.tag);
             continue;
         }
-        item.bounds = transform_sphere(object.transform, posed_bounds(mesh->skin->joint_bounds, joints));
+        const SurfaceTraits& surface = assets.materials().surface(assets.materials().slot(object.material));
+        item.bounds = widened(transform_sphere(object.transform, posed_bounds(mesh->skin->joint_bounds, joints)),
+                              surface.max_offset);
         if (!is_finite(item.bounds)) {
             count_problem(problems, ProblemKind::InvalidTransform, object.tag);
             continue;
@@ -128,8 +130,13 @@ void VisibleScene::add_static_groups(const Frame& frame, std::span<const CullVol
         }
         const auto list = static_cast<std::uint32_t>(instance_lists_.size());
         instance_lists_.push_back(group->instances_address);
+        // Materials can change after the group was made, so its regions do not know.
+        float max_offset = 0.0f;
+        for (const std::uint32_t slot : group->material_slots) {
+            max_offset = std::max(max_offset, assets.materials().surface(slot).max_offset);
+        }
         for (const StaticRegion& region : group->regions) {
-            if (any_shows(volumes, region.bounds)) {
+            if (any_shows(volumes, widened(region.bounds, max_offset))) {
                 near_regions_.push_back(
                     {.group = group, .list = list, .objects = region.items, .first_item = item_count});
                 item_count += region.items.count;

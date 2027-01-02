@@ -3,6 +3,7 @@
 #include "asset_store.hpp"
 #include "mesh_data.hpp"
 
+#include <algorithm>
 #include <span>
 #include <utility>
 #include <vector>
@@ -36,6 +37,13 @@ core::Result<StaticGroupId> AssetStore::add_static_group(std::span<const Object>
             instances.push_back(to_instance(group->objects[i], slot));
         }
     }
+    for (const StaticItem& item : group->items) {
+        group->material_slots.push_back(item.material_slot);
+    }
+    std::ranges::sort(group->material_slots);
+    const auto repeated = std::ranges::unique(group->material_slots);
+    group->material_slots.erase(repeated.begin(), repeated.end());
+
     const core::Result<gpu::SyncPoint> uploaded =
         device_.upload(group->instances, 0, std::as_bytes(std::span{instances}));
     const std::scoped_lock lock{mutex_};

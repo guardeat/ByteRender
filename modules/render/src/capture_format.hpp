@@ -15,7 +15,7 @@
 namespace bytee::render::detail {
 
 inline constexpr std::uint64_t k_capture_magic = 0x5041434545545942; // "BYTEECAP"
-inline constexpr std::uint32_t k_capture_version = 3;                // changes with everything below
+inline constexpr std::uint32_t k_capture_version = 4;                // changes with everything below
 
 // A Frame with its lists open to be filled.
 struct FrameContents {
@@ -145,6 +145,7 @@ void exchange(Stream_& stream, MaterialDesc& material) {
     exchange(stream, material.two_sided);
     stream.value(material.surface);
     stream.value(material.parameters);
+    stream.value(material.max_offset);
 }
 
 template <class Stream_>

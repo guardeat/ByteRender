@@ -50,7 +50,7 @@ core::Result<MeshSkin> create_skin(gpu::Device& device, const PackedSkin& skin) 
 } // namespace
 
 AssetStore::AssetStore(gpu::Device& device, DefaultTextures default_textures, const AssetLimits& limits,
-                       std::vector<SurfaceId> surfaces, std::uint32_t frames_in_flight)
+                       std::vector<KnownSurface> surfaces, std::uint32_t frames_in_flight)
     : device_(device)
     , frames_in_flight_(frames_in_flight)
     , default_textures_(std::move(default_textures))
@@ -282,10 +282,7 @@ void AssetStore::free_geometry(const GeometryRange& range) {
 }
 
 core::Result<void> AssetStore::check_references(const MaterialDesc& desc) const {
-    if (!materials_.has_surface(desc.surface)) {
-        return core::make_error(core::ErrorCode::InvalidArgument,
-                                "material '{}': its surface is not one of RendererDesc::surfaces", desc.debug_name);
-    }
+    BYTEE_TRY(materials_.check_surface(desc));
     for (const TextureId texture :
          {desc.base_color_texture, desc.metallic_roughness_texture, desc.normal_texture, desc.emissive_texture}) {
         if (texture.is_valid() && !textures_.contains(texture)) {
@@ -297,7 +294,7 @@ core::Result<void> AssetStore::check_references(const MaterialDesc& desc) const 
 }
 
 core::Result<std::unique_ptr<AssetStore>> create_asset_store(gpu::Device& device, const AssetLimits& limits,
-                                                             std::vector<SurfaceId> surfaces,
+                                                             std::vector<KnownSurface> surfaces,
                                                              std::uint32_t frames_in_flight) {
     core::Result<gpu::Texture> white = create_pixel(device, {0xFF, 0xFF, 0xFF, 0xFF}, "white");
     if (!white) {

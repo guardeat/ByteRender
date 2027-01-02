@@ -45,8 +45,8 @@ function(bytee_render_add_bytegpu out_dir)
         return()
     endif()
     bytee_render_find_library(source_dir ByteGPU "${BYTEE_RENDER_BYTEGPU_DIR}"
-        599bca1aa66d1202dc1b5701a2d239bfd6f10c1c
-        26a3923f951cc2e91b9fcbd1d3d2d80ecf7e1117ecae779c4444549b4897b657)
+        a8cec2653f7f23ea24002886b3607098f4e79a46
+        21897b37b6dda0b45c09f592f42d2c90cd7be1f5cdd1fd00729e2b623079077e)
     add_subdirectory("${source_dir}" "${PROJECT_BINARY_DIR}/_deps/bytegpu" EXCLUDE_FROM_ALL)
     set(${out_dir} "${source_dir}" PARENT_SCOPE)
 endfunction()

@@ -3,6 +3,7 @@
 #include <bytee/render/renderer.hpp>
 
 #include <utility>
+#include <vector>
 
 namespace bytee::render {
 
@@ -28,8 +29,12 @@ core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& 
     if (!fixed) {
         return std::move(fixed).error();
     }
-    core::Result<std::unique_ptr<detail::AssetStore>> store = detail::create_asset_store(
-        device, desc.limits, {desc.surfaces.begin(), desc.surfaces.end()}, desc.frames_in_flight);
+    std::vector<detail::KnownSurface> surfaces;
+    for (const Surface& surface : desc.surfaces) {
+        surfaces.push_back({.id = surface, .moves_vertices = surface.moves_vertices()});
+    }
+    core::Result<std::unique_ptr<detail::AssetStore>> store =
+        detail::create_asset_store(device, desc.limits, std::move(surfaces), desc.frames_in_flight);
     if (!store) {
         return std::move(store).error();
     }

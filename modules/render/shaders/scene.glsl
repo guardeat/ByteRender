@@ -27,6 +27,7 @@ struct Material {
     float opacity;
     float alpha_cutoff;
     vec4 parameters[4];
+    float max_offset;
 };
 
 struct Cascade {

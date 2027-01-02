@@ -24,15 +24,20 @@ public:
     friend constexpr bool operator==(SurfaceId, SurfaceId) noexcept = default;
 };
 
-// What a program decides itself about how its materials look: a function in GLSL, compiled for every kind of material.
-// CMake's bytee_render_add_surface() makes one from a file (shaders/surface.glsl says what is in it); give all of them
-// to create_renderer(), and name them in MaterialDesc::surface. Refers to the shaders, which are constants.
+// What a program decides itself about its materials: how they look, and how their meshes move. Functions in GLSL,
+// compiled for every kind of material: CMake's bytee_render_add_surface() makes a Surface from their files
+// (shaders/surface.glsl and surface_vertex.glsl say what is in them). Give all of them to create_renderer(), and name
+// them in MaterialDesc::surface. Refers to the shaders, which are constants.
 struct Surface {
     std::string_view name; // no two of a renderer share one
     std::span<const std::uint32_t> opaque;
     std::span<const std::uint32_t> masked;
     std::span<const std::uint32_t> transparent;
     std::span<const std::uint32_t> shadow; // of masked ones
+    std::span<const std::uint32_t> vertex; // empty, like the next: vertices stay where they are
+    std::span<const std::uint32_t> shadow_vertex;
+
+    [[nodiscard]] constexpr bool moves_vertices() const noexcept { return !vertex.empty(); }
 
     constexpr operator SurfaceId() const noexcept { return SurfaceId{name}; } // NOLINT: `.surface = surfaces::water`
 };

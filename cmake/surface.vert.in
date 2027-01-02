@@ -1,0 +1,8 @@
+#version 460
+#extension GL_GOOGLE_include_directive : require
+// Made by bytee_render_add_surface().
+#define @kind@
+#define MOVES_VERTICES
+#include "surface_vertex.glsl"
+#include "@vertex_function_file@"
+#include "mesh_vertex.glsl"

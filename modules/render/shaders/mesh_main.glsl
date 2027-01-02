@@ -1,5 +1,5 @@
 // Fragment shaders of meshes, one per kind of material. Before this is included, one of OPAQUE, MASKED, TRANSPARENT and
-// MASKED_SHADOW is defined, and OWN_SURFACE if there is a make_surface() (surface.glsl).
+// SHADOW is defined, and OWN_SURFACE if there is a make_surface() (surface.glsl).
 #include "surface.glsl"
 
 layout(location = 0) in vec3 in_position;
@@ -44,7 +44,7 @@ Surface surface_at(SurfacePoint point) {
     return surface;
 }
 
-#ifdef MASKED_SHADOW
+#ifdef SHADOW
 
 void main() {
     const SurfacePoint point = point_here();

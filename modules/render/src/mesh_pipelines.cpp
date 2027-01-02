@@ -40,12 +40,13 @@ constexpr SurfaceShaders k_plain_shaders{.vertex = shaders::mesh_vert,
                                          .masked_shadow = shaders::shadow_masked_frag};
 
 SurfaceShaders shaders_of(const Surface& surface) noexcept {
-    return {.vertex = shaders::mesh_vert,
+    const Shader vertex = surface.moves_vertices() ? surface.vertex : Shader{shaders::mesh_vert};
+    return {.vertex = vertex,
             .opaque = surface.opaque,
             .masked = surface.masked,
             .transparent = surface.transparent,
-            .shadow_vertex = shaders::shadow_vert,
-            .masked_shadow_vertex = shaders::mesh_vert, // the function may look at anything
+            .shadow_vertex = surface.moves_vertices() ? surface.shadow_vertex : Shader{shaders::shadow_vert},
+            .masked_shadow_vertex = vertex, // the function may look at anything
             .masked_shadow = surface.shadow};
 }
 

@@ -47,7 +47,7 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
 | camera | from where and how wide the world is seen (`Camera`) |
 | view | a camera and the texture it is drawn into (`View`) |
 | effect | the caller's passes between the scene and tone mapping (`Effect`, `SceneImage`) |
-| surface | how a material looks, by a GLSL function of the program's own (`Surface`, `SurfaceId`) |
+| surface | how a material looks and its vertices move, by GLSL functions of the program's own (`Surface`, `SurfaceId`) |
 | instance | an object as the GPU reads it, 48 bytes; internal. `gpu::Instance` is something else |
 | batch | the objects of a frame that one command can draw: same mesh, same kind of surface; internal |
 | pass | one node of the render graph |

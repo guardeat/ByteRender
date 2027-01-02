@@ -2,7 +2,6 @@
 #extension GL_GOOGLE_include_directive : require
 // Made by bytee_render_add_surface().
 #define @kind@
-#define OWN_SURFACE
 #include "surface.glsl"
-#include "@function_file@"
+@own_surface@
 #include "mesh_main.glsl"

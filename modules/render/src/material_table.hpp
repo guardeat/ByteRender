@@ -24,6 +24,12 @@ struct DefaultTextures {
 
 [[nodiscard]] core::Result<void> validate(const MaterialDesc& desc);
 
+// A Surface, as far as materials are concerned.
+struct KnownSurface {
+    SurfaceId id;
+    bool moves_vertices = false;
+};
+
 inline constexpr std::uint32_t k_plain_material = 0; // of objects without a material: plain grey
 
 // Materials as given and as the GPU reads them, always both.
@@ -41,7 +47,7 @@ private:
         SurfaceTraits surface;
     };
 
-    std::vector<SurfaceId> surfaces_; // the renderer's, by MeshVariant::surface - 1
+    std::vector<KnownSurface> surfaces_; // the renderer's, by MeshVariant::surface - 1
     core::Pool<Material, MaterialTag> materials_;
     std::vector<GpuMaterial> gpu_materials_; // by slot
     std::vector<Slot> slots_;
@@ -49,7 +55,7 @@ private:
     std::uint64_t version_ = 1; // changes with every change
 
 public:
-    MaterialTable(std::uint32_t capacity, std::vector<SurfaceId> surfaces, const DefaultTextures& defaults);
+    MaterialTable(std::uint32_t capacity, std::vector<KnownSurface> surfaces, const DefaultTextures& defaults);
 
     [[nodiscard]] MaterialId add(const MaterialDesc& desc, const TexturePool& textures,
                                  const DefaultTextures& defaults); // invalid: the table is full
@@ -60,7 +66,8 @@ public:
     // Materials that used the texture do without it from now on.
     void forget_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults);
 
-    [[nodiscard]] bool has_surface(SurfaceId id) const noexcept; // true for none: the library's own
+    // The material's surface exists and gets what it needs.
+    [[nodiscard]] core::Result<void> check_surface(const MaterialDesc& desc) const;
     [[nodiscard]] std::uint32_t capacity() const noexcept { return materials_.capacity(); }
     [[nodiscard]] std::uint32_t
     slot(MaterialId id) const noexcept; // of no material, or a removed one: k_plain_material
