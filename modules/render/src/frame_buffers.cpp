@@ -35,6 +35,15 @@ core::Result<std::uint64_t> FrameBuffers::write_cascades(gpu::Device& device, st
     return cascades_.write(device, "cascades", cascades);
 }
 
+core::Result<std::uint64_t> FrameBuffers::write_light_shadows(gpu::Device& device,
+                                                              std::span<const LightShadowMap> maps) {
+    gpu_light_shadows_.clear();
+    for (const LightShadowMap& map : maps) {
+        gpu_light_shadows_.push_back({.world_to_shadow = map.world_to_shadow, .texel_size = map.texel_size});
+    }
+    return light_shadows_.write(device, "light shadows", std::span<const GpuLightShadow>{gpu_light_shadows_});
+}
+
 core::Result<void> FrameBuffers::write_lights(gpu::Device& device, std::uint32_t picture, const LightGrid& lights,
                                               GpuView& view) {
     view.light_count = static_cast<std::uint32_t>(lights.lights().size());

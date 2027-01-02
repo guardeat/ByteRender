@@ -45,6 +45,7 @@ bytee_render_add_surface(12_island grass
 )
 bytee_render_add_surface(12_island ground FUNCTION 12_island/ground.glsl)
 bytee_render_add_surface(12_island palm VERTEX_FUNCTION 12_island/palm_vertex.glsl)
+bytee_render_add_sample(13_lamps)
 if(TARGET bytee::render_gltf)
     bytee_render_fetch_sample_model(model)
     bytee_render_add_sample(08_model)

@@ -171,3 +171,21 @@ TEST_CASE("Transparent objects come after all others, from the farthest to the n
     CHECK(list.report().objects == 2);
     CHECK(instances.instances().size() == 2);
 }
+
+TEST_CASE("What lies around a place is found once, for all who look from there") {
+    std::vector<TestObject> objects;
+    for (int i = -50; i <= 50; ++i) {
+        objects.push_back({.x = 0.25f * static_cast<float>(i)});
+    }
+    detail::SceneItems scene = make_scene(objects);
+    std::vector<std::uint32_t> nearby;
+    detail::find_around(scene.items(), {.center = {1.0f, 0.0f, 0.0f}, .radius = 2.0f}, nearby);
+    CHECK(nearby.size() == 17); // from -1 to 3
+    CHECK(std::ranges::all_of(nearby, [&](std::uint32_t item) { return std::abs(objects[item].x - 1.0f) <= 2.0f; }));
+
+    detail::InstanceList instances;
+    detail::DrawList right;
+    right.cull(scene.items(), nearby, k_right_half);
+    build(right, scene, instances);
+    CHECK(objects_drawn(right, instances, objects).size() == 13); // from 0 on
+}

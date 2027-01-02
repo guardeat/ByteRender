@@ -5,6 +5,7 @@
 #include "draw_list.hpp"
 #include "scene_items.hpp"
 #include "skinning.hpp"
+#include "volumes.hpp"
 
 #include <bytee/render/frame.hpp>
 #include <bytee/render/parallel_for.hpp>
@@ -32,15 +33,16 @@ private:
     std::vector<NearRegion> near_regions_;
     SceneItems items_;
     InstanceList instances_;
-    std::vector<std::uint64_t> instance_lists_; // device addresses; the first is the frame's own list
-    std::vector<DrawList> draw_lists_;          // one per volume; only grows
+    std::vector<std::uint64_t> instance_lists_;      // device addresses; the first is the frame's own list
+    std::vector<std::vector<std::uint32_t>> nearby_; // one per group of volumes: items around it; only grows
+    std::vector<DrawList> draw_lists_;               // one per volume; only grows
     std::vector<SkinJob> skin_jobs_;
     std::vector<GpuJoint> joints_;
     std::uint32_t skinned_vertex_count_ = 0;
 
 public:
-    // Afterwards draw_lists()[i] is what volumes[i] shows.
-    void find(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
+    // Afterwards draw_lists()[i] is what volumes.all()[i] shows.
+    void find(const Frame& frame, const Volumes& volumes, const AssetStore::Reader& assets,
               std::vector<Problem>& problems, const ParallelFor& parallel_for);
 
     [[nodiscard]] std::span<const DrawList> draw_lists() const noexcept { return draw_lists_; }
@@ -63,7 +65,7 @@ private:
                                                 const AssetStore::Reader& assets, std::vector<Problem>& problems);
     void add_near_regions(std::size_t item_count, const AssetStore::Reader& assets, std::vector<Problem>& problems,
                           const ParallelFor& parallel_for);
-    void make_draw_lists(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
+    void make_draw_lists(const Frame& frame, const Volumes& volumes, const AssetStore::Reader& assets,
                          const ParallelFor& parallel_for);
 };
 

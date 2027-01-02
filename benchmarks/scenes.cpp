@@ -50,6 +50,12 @@ core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc) {
         field.lights.push_back(
             {.position = {distance * std::sin(angle), 1.0f, distance * std::cos(angle)}, .range = 5.0f});
     }
+    for (std::uint32_t i = 0; i < desc.lamps; ++i) {
+        field.lights.push_back({.position = {0.0f, 1.0f, -10.0f * static_cast<float>(i + 1)},
+                                .intensity = 5.0f,
+                                .range = 10.0f,
+                                .casts_shadows = true});
+    }
     if (desc.is_static) {
         core::Result<render::StaticGroupId> group = assets.add_static_group(field.objects);
         if (!group) {

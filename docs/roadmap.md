@@ -40,7 +40,17 @@ Nothing here is for one kind of game (architecture §13); water, shields or gras
 - [x] **Step 19 — Moving vertices.** Surfaces may move the vertices of their meshes, shadows included. Sample
   `12_island`: a sea with things that float on it, a flag, grass.
 
+## Phase 5 — More light, less memory
+What is turned off costs nothing: measured against the version before.
+- [x] **Step 20 — Shadows of point and spot lights.** Off unless a light asks for them, shared by all views. Sample
+  `13_lamps`.
+- [ ] **Step 21 — Compressed textures.** BC formats in ByteGPU (own commit there), then `TextureDesc`, captures and DDS
+  files.
+- [ ] **Step 22 — Ambient occlusion.** Built in, one number on the camera, like bloom.
+
 ## Later (measure or need first)
-- Levels of detail made on `add_mesh`, chosen by their error in pixels
-- Shadow cascades redrawn only where something moved; spot light shadows
-- Culling on the GPU, compressed textures, decals, particles
+- Shadow maps redrawn only where something moved
+- Culling on the GPU, decals
+
+Not here: levels of detail (the program chooses its meshes, as sample `12_island` does) and particles (a project of their
+own).

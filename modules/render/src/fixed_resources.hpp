@@ -1,5 +1,6 @@
 #pragma once
 
+#include "light_shadows.hpp"
 #include "pipelines.hpp"
 
 #include <bytee/core/result.hpp>
@@ -17,6 +18,7 @@ struct FixedResources {
     gpu::Buffer sky_light;
     std::uint32_t sample_count = 0;
     std::uint32_t shadow_resolution = 0;
+    LightShadowSettings light_shadows;
 };
 
 // Checks the description, too.

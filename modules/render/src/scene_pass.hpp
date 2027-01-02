@@ -43,8 +43,9 @@ public:
     std::optional<SkyCommands> sky; // none: the background
     math::Vec3 background;
     gpu::graph::BufferRef sky_light;
-    std::optional<gpu::graph::BufferRef> skinned_buffer; // none: nothing is skinned
-    std::optional<gpu::graph::TextureRef> shadow_map;    // none: the sun casts no shadows
+    std::optional<gpu::graph::BufferRef> skinned_buffer;    // none: nothing is skinned
+    std::optional<gpu::graph::TextureRef> shadow_map;       // none: the sun casts no shadows
+    std::optional<gpu::graph::TextureRef> light_shadow_map; // none: no light does
 
     void setup(gpu::graph::PassBuilder& builder);
     void execute(gpu::graph::PassContext& context);

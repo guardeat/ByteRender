@@ -28,6 +28,7 @@ bytee_render_add_test_executable(bytee_render_tests
         test_culling.cpp
         test_draw_list.cpp
         test_light_grid.cpp
+        test_light_shadows.cpp
         test_mesh.cpp
         test_range_allocator.cpp
         test_retire_queue.cpp
@@ -53,6 +54,7 @@ bytee_render_add_test_executable(bytee_render_image_tests
         image/test_color_output.cpp
         image/test_effects.cpp
         image/test_explain.cpp
+        image/test_light_shadows.cpp
         image/test_lights.cpp
         image/test_lines.cpp
         image/test_materials.cpp

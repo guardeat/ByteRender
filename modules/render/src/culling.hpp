@@ -6,6 +6,7 @@
 #include <bytee/render/camera.hpp>
 
 #include <cstdint>
+#include <limits>
 
 namespace bytee::render::detail {
 
@@ -26,6 +27,7 @@ struct CullVolume {
     Edge sides;
     Edge top_and_bottom;
     float near_depth = 0.0f;
+    float far_depth = std::numeric_limits<float>::infinity();
     // Spheres with a smaller radius cover less than a pixel. The sum of both parts.
     float min_radius = 0.0f;
     float min_radius_per_depth = 0.0f;
@@ -47,8 +49,8 @@ struct CullVolume {
 
 // How a sphere lies in a volume. Every test is false for numbers that are not finite.
 struct SphereTest {
-    bool in_front = false;
-    bool in_view = false; // between the sides, in front or behind
+    bool in_front = false; // between near and far
+    bool in_view = false;  // between the sides, in front or behind
     bool large_enough = false;
 
     [[nodiscard]] constexpr bool visible() const noexcept { return both(both(in_front, in_view), large_enough); }
@@ -63,7 +65,7 @@ struct SphereTest {
     const auto within = [&](const CullVolume::Edge& edge, float distance) {
         return edge.scale * distance - edge.slope * depth <= edge.offset + sphere.radius;
     };
-    return {.in_front = depth + sphere.radius >= volume.near_depth,
+    return {.in_front = both(depth + sphere.radius >= volume.near_depth, depth - sphere.radius <= volume.far_depth),
             .in_view = both(within(volume.sides, across), within(volume.top_and_bottom, above)),
             .large_enough = sphere.radius >= volume.min_radius + depth * volume.min_radius_per_depth};
 }

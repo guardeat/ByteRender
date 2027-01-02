@@ -7,11 +7,15 @@
 
 #include <bytee/render/report.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
 
 namespace bytee::render::detail {
+
+// The places of the items that are drawn and touch `sphere`.
+void find_around(std::span<const SceneItem> items, const Sphere& sphere, std::vector<std::uint32_t>& found);
 
 // What one view shows: a list of instances and the draws that take ranges of it. First everything solid, a draw for
 // each mesh. Then what is transparent, from the farthest to the nearest: a draw for each run of objects of the same
@@ -36,6 +40,8 @@ private:
 public:
     // Keeps the items inside `volume`. Tests every item: linear, and always the same work.
     void cull(std::span<const SceneItem> items, const CullVolume& volume);
+    // Only asks `candidates`, which find_around() found.
+    void cull(std::span<const SceneItem> items, std::span<const std::uint32_t> candidates, const CullVolume& volume);
 
     // Gives what is left a place among the instances: for one list after the other.
     void place(SceneItems& scene, InstanceList& instances) const;
@@ -53,6 +59,7 @@ public:
     [[nodiscard]] ViewReport report() const noexcept;
 
 private:
+    void reserve(std::size_t item_count);
     // Gives each batch its part of visible_instances_, too, and collects what is transparent.
     void make_solid_draws(const SceneItems& scene);
     void make_transparent_draws(const SceneItems& scene);

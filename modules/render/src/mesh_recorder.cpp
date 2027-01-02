@@ -14,7 +14,7 @@ bool share_buffers(const MeshGeometry& a, const MeshGeometry& b) noexcept {
 
 } // namespace
 
-void record_meshes(gpu::CommandList& commands, const MeshCommands& meshes, std::uint32_t shadow_map) {
+void record_meshes(gpu::CommandList& commands, const MeshCommands& meshes, const ShadowMaps& shadow_maps) {
     std::optional<MeshVariant> bound_variant;
     const MeshGeometry* bound_buffers = nullptr;
     for (const MeshDraw& draw : meshes.draws) {
@@ -36,7 +36,8 @@ void record_meshes(gpu::CommandList& commands, const MeshCommands& meshes, std::
             commands.push_constants(GpuDraw{.view = meshes.view,
                                             .positions = vertices.positions,
                                             .attributes = vertices.attributes,
-                                            .shadow_map = shadow_map});
+                                            .shadow_map = shadow_maps.sun,
+                                            .light_shadow_map = shadow_maps.lights});
         }
         commands.draw_indexed(geometry.index_count, draw.instance_count, geometry.first_index,
                               static_cast<std::int32_t>(geometry.first_vertex), draw.first_instance);

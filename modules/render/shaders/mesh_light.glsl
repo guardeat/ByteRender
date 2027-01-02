@@ -1,4 +1,5 @@
 // The light a surface sends to the camera.
+#include "light_shadow.glsl"
 #include "lighting.glsl"
 #include "sky.glsl"
 #include "sun_shadow.glsl"
@@ -25,7 +26,11 @@ vec3 reflect_lights(Reflector reflector, vec3 mesh_normal, float depth) {
             const float distance = length(offset);
             const vec3 to_light = offset / max(distance, 1e-5);
             if (distance < light.range && dot(mesh_normal, to_light) > 0.0) {
-                sum += reflect_light(reflector, to_light) * light.color * light_left(light, to_light, distance);
+                float left = light_left(light, to_light, distance);
+                if (light.shadow_map_count > 0 && left > 0.0) {
+                    left *= lamplight_at(light, reflector.position, mesh_normal, to_light, distance);
+                }
+                sum += reflect_light(reflector, to_light) * light.color * left;
             }
         }
     }

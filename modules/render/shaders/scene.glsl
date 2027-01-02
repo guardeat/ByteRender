@@ -53,6 +53,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer Vie
     SkyLightData sky_light;
     Lights lights;
     LightGrid light_grid;
+    LightShadows light_shadows;
     vec2 picture_size;
     vec3 camera_position;
     uint material_sampler;
@@ -69,6 +70,7 @@ layout(push_constant, scalar) uniform PushConstants {
     Positions positions;
     Attributes attributes;
     uint shadow_map;
+    uint light_shadow_map;
 } pc;
 
 const uint k_instance_index_bits = 20; // of a reference; the others say in which list

@@ -87,7 +87,8 @@ struct CaptureFixture : RenderFixture {
         frame.add({.mesh = posed, .tint = {0.3f, 0.5f, 1.0f, 1.0f}}, joints);
         frame.sun = render::Sun{.shadow_distance = 20.0f};
         frame.sky = render::Sky{.texture = sky};
-        frame.add_light(render::PointLight{.position = {0.0f, 0.5f, 1.0f}, .color = {1.0f, 0.4f, 0.1f}});
+        frame.add_light(
+            render::PointLight{.position = {0.0f, 0.5f, 1.0f}, .color = {1.0f, 0.4f, 0.1f}, .casts_shadows = true});
         frame.add_light(render::SpotLight{.position = {-1.0f, 2.0f, 1.0f}});
         frame.add_line({-1.0f, 0.0f, 1.0f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 0.0f, 1.0f});
     }

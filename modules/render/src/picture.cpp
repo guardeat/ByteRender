@@ -31,34 +31,30 @@ SkyDraw sky_draw(const Camera& camera, float aspect, std::uint64_t sky) noexcept
     return {.sky = sky, .forward = rays.forward, .right = rays.right, .up = rays.up};
 }
 
-MeshCommands mesh_commands(const PictureContext& context, std::span<const MeshDraw> draws,
-                           std::span<const gpu::GraphicsPipeline> pipelines, std::uint64_t view) noexcept {
-    return {.draws = draws, .pipelines = pipelines, .view = view, .skinned_vertices = context.skinned_vertices};
-}
-
 } // namespace
 
 void Picture::begin(const View& view, core::Extent3D extent, Volumes& volumes) {
     view_ = view;
     extent_ = extent;
     aspect_ = static_cast<float>(extent.width) / static_cast<float>(extent.height);
-    volume_ = static_cast<std::uint32_t>(volumes.all.size());
     camera_volume_ = camera_volume(view.camera, aspect_, extent.height);
-    volumes.all.push_back(camera_volume_);
+    volume_ = volumes.add(camera_volume_);
     cascades_.reset();
+    shadow_map_.reset();
 }
 
-void Picture::add_cascades(const Frame& frame, std::uint32_t resolution, Volumes& volumes) {
+void Picture::add_cascades(const Frame& frame, std::uint32_t resolution, Volumes& volumes,
+                           std::vector<GpuCascade>& cascades) {
     if (!casts_shadows(frame, view_.camera)) {
         return;
     }
-    first_cascade_volume_ = static_cast<std::uint32_t>(volumes.all.size());
-    first_cascade_ = static_cast<std::uint32_t>(volumes.cascades.size());
+    first_cascade_volume_ = static_cast<std::uint32_t>(volumes.all().size());
+    first_cascade_ = static_cast<std::uint32_t>(cascades.size());
     cascades_ = fit_cascades(view_.camera, aspect_, math::normalize(-frame.sun->direction),
                              {.distance = frame.sun->shadow_distance, .resolution = resolution});
     for (const Cascade& cascade : *cascades_) {
-        volumes.all.push_back(cascade.casters);
-        volumes.cascades.push_back(to_gpu(cascade));
+        volumes.add(cascade.casters);
+        cascades.push_back(to_gpu(cascade));
     }
 }
 
@@ -77,28 +73,19 @@ core::Result<void> Picture::add_passes(const PictureContext& context) {
 }
 
 core::Result<void> Picture::add_shadow_passes(const PictureContext& context) {
-    std::optional<gpu::graph::TextureRef> map;
     for (std::uint32_t i = 0; i < k_cascade_count; ++i) {
-        const std::uint32_t volume = first_cascade_volume_ + i;
-        const DrawList& casters = context.scene.draw_lists()[volume];
-        std::uint64_t view = 0;
-        BYTEE_TRY(keep(
-            view, context.buffers.write_view(context.device, volume,
-                                             {.view_projection = (*cascades_)[i].world_to_shadow,
-                                              .instance_lists = context.addresses.instance_lists,
-                                              .materials = context.addresses.materials,
-                                              .camera_position = view_.camera.position,
-                                              .material_sampler = gpu::bindless_index(context.fixed.samplers.material),
-                                              .time = context.frame.time},
-                                             casters)));
-        ShadowPass& pass = shadow_passes_[i];
-        pass.shared_map = map;
-        pass.cascade = i;
-        pass.resolution = context.fixed.shadow_resolution;
-        pass.casters = mesh_commands(context, casters.solid_draws(), context.fixed.pipelines.mesh.shadow, view);
-        pass.skinned_buffer = context.skinned_buffer;
-        context.graph.add_pass("sun shadows", pass);
-        map = pass.map(); // the first one creates it
+        gpu::graph::TextureRef map;
+        BYTEE_TRY(
+            keep(map, shadow_passes_[i].add_to_graph(context, {.name = "sun shadows",
+                                                               .shared_map = shadow_map_,
+                                                               .layer = i,
+                                                               .layer_count = k_cascade_count,
+                                                               .resolution = context.fixed.shadow_resolution,
+                                                               .volume = first_cascade_volume_ + i,
+                                                               .world_to_shadow = (*cascades_)[i].world_to_shadow,
+                                                               .camera_position = view_.camera.position,
+                                                               .pipelines = context.fixed.pipelines.mesh.sun_shadow})));
+        shadow_map_ = map; // the first one creates it
     }
     return {};
 }
@@ -111,6 +98,7 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
                      .cascades = context.addresses.cascades + std::uint64_t{first_cascade_} * sizeof(GpuCascade),
                      .sky = context.addresses.sky,
                      .sky_light = context.addresses.sky_light,
+                     .light_shadows = context.addresses.light_shadows,
                      .picture_size = {static_cast<float>(extent_.width), static_cast<float>(extent_.height)},
                      .camera_position = view_.camera.position,
                      .material_sampler = gpu::bindless_index(context.fixed.samplers.material),
@@ -119,7 +107,7 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
                      .near_depth = view_.camera.z_near,
                      .sample_count = context.fixed.sample_count,
                      .time = context.frame.time};
-    lights_.build(context.frame, camera_volume_);
+    lights_.build(context.frame, camera_volume_, context.light_shadows);
     if (lights_.dropped() > 0) {
         count_problem(context.problems, ProblemKind::TooManyLights, 0, lights_.dropped());
     }
@@ -129,9 +117,9 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
     scene_pass_.extent = extent_;
     scene_pass_.sample_count = context.fixed.sample_count;
     scene_pass_.keeps_depth = has_effects();
-    scene_pass_.solid = mesh_commands(context, objects.solid_draws(), context.fixed.pipelines.mesh.scene, view);
+    scene_pass_.solid = context.mesh_commands(objects.solid_draws(), context.fixed.pipelines.mesh.scene, view);
     scene_pass_.transparent =
-        mesh_commands(context, objects.transparent_draws(), context.fixed.pipelines.mesh.scene, view);
+        context.mesh_commands(objects.transparent_draws(), context.fixed.pipelines.mesh.scene, view);
     scene_pass_.background = context.frame.background;
     scene_pass_.sky.reset();
     if (context.frame.sky) {
@@ -140,10 +128,8 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
     }
     scene_pass_.sky_light = context.sky_light;
     scene_pass_.skinned_buffer = context.skinned_buffer;
-    scene_pass_.shadow_map.reset();
-    if (cascades_) {
-        scene_pass_.shadow_map = shadow_passes_.front().map();
-    }
+    scene_pass_.shadow_map = shadow_map_;
+    scene_pass_.light_shadow_map = context.light_shadow_map;
     context.graph.add_pass("scene", scene_pass_);
     return {};
 }

@@ -31,13 +31,13 @@ bool any_reaches(std::span<const CullVolume> volumes, const Sphere& bounds) noex
 
 } // namespace
 
-void VisibleScene::find(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
+void VisibleScene::find(const Frame& frame, const Volumes& volumes, const AssetStore::Reader& assets,
                         std::vector<Problem>& problems, const ParallelFor& parallel_for) {
     items_.begin_frame();
     instance_lists_.assign(1, 0);
     add_objects(frame.objects(), assets, problems, parallel_for);
-    add_skinned_objects(frame, volumes, assets, problems);
-    const std::size_t near_item_count = find_near_regions(frame, volumes, assets, problems);
+    add_skinned_objects(frame, volumes.all(), assets, problems);
+    const std::size_t near_item_count = find_near_regions(frame, volumes.all(), assets, problems);
     add_near_regions(near_item_count, assets, problems, parallel_for);
     items_.finish();
     make_draw_lists(frame, volumes, assets, parallel_for);
@@ -185,14 +185,25 @@ void VisibleScene::add_near_regions(std::size_t item_count, const AssetStore::Re
     }
 }
 
-void VisibleScene::make_draw_lists(const Frame& frame, std::span<const CullVolume> volumes,
-                                   const AssetStore::Reader& assets, const ParallelFor& parallel_for) {
-    draw_lists_.resize(std::max(draw_lists_.size(), volumes.size()));
-    const std::span<DrawList> lists = std::span{draw_lists_}.first(volumes.size());
+void VisibleScene::make_draw_lists(const Frame& frame, const Volumes& volumes, const AssetStore::Reader& assets,
+                                   const ParallelFor& parallel_for) {
+    draw_lists_.resize(std::max(draw_lists_.size(), volumes.all().size()));
+    nearby_.resize(std::max(nearby_.size(), volumes.groups().size()));
+    const std::span<DrawList> lists = std::span{draw_lists_}.first(volumes.all().size());
     const SceneItems& items = items_;
-    parallel_for(lists.size(), 1, [&](std::size_t begin, std::size_t end) {
+    parallel_for(volumes.groups().size(), 1, [&](std::size_t begin, std::size_t end) {
         for (std::size_t i = begin; i < end; ++i) {
-            lists[i].cull(items.items(), volumes[i]);
+            const VolumeGroup& group = volumes.groups()[i];
+            if (group.around) {
+                find_around(items.items(), *group.around, nearby_[i]);
+            }
+            for (std::uint32_t volume = group.first; volume < group.first + group.count; ++volume) {
+                if (group.around) {
+                    lists[volume].cull(items.items(), nearby_[i], volumes.all()[volume]);
+                } else {
+                    lists[volume].cull(items.items(), volumes.all()[volume]);
+                }
+            }
         }
     });
     instances_.clear();

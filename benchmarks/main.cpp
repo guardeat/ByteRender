@@ -123,10 +123,11 @@ core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, i
         }
         times.push_back(*time);
     }
-    std::printf(
-        "%8u %-7s objects, %4u meshes, %4u lights: fill %6.1f us, draw %7.1f us, record %6.1f us, gpu %7.1f us\n",
-        desc.objects, desc.is_static ? "static" : "moving", desc.meshes, desc.lights, median(times, &FrameTimes::fill),
-        median(times, &FrameTimes::draw), median(times, &FrameTimes::record), median(times, &FrameTimes::gpu));
+    std::printf("%8u %-7s objects, %4u meshes, %4u lights, %u lamps: fill %6.1f us, draw %7.1f us, record %6.1f us, "
+                "gpu %7.1f us\n",
+                desc.objects, desc.is_static ? "static" : "moving", desc.meshes, desc.lights, desc.lamps,
+                median(times, &FrameTimes::fill), median(times, &FrameTimes::draw), median(times, &FrameTimes::record),
+                median(times, &FrameTimes::gpu));
     return {};
 }
 
@@ -175,6 +176,7 @@ int main(int argc, char** argv) {
                                                    {.objects = 100'000, .meshes = 100},
                                                    {.objects = 100'000, .meshes = 5'000},
                                                    {.objects = 100'000, .meshes = 100, .lights = 10'000},
+                                                   {.objects = 100'000, .meshes = 100, .lamps = 4},
                                                    {.objects = 100'000, .meshes = 100, .is_static = true},
                                                    {.objects = 1'000'000, .meshes = 100, .is_static = true}};
     for (const benchmarks::FieldDesc& desc : fields) {

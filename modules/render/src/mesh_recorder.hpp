@@ -18,7 +18,12 @@ struct MeshCommands {
     VertexSource skinned_vertices;                    // of this frame
 };
 
-// `shadow_map`: bindless index, for pipelines that read it.
-void record_meshes(gpu::CommandList& commands, const MeshCommands& meshes, std::uint32_t shadow_map = 0);
+// For pipelines that read them: bindless indices.
+struct ShadowMaps {
+    std::uint32_t sun = 0;
+    std::uint32_t lights = 0;
+};
+
+void record_meshes(gpu::CommandList& commands, const MeshCommands& meshes, const ShadowMaps& shadow_maps = {});
 
 } // namespace bytee::render::detail

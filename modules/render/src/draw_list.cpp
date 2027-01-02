@@ -2,33 +2,70 @@
 
 #include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <utility>
 
 namespace bytee::render::detail {
 
-void DrawList::cull(std::span<const SceneItem> items, const CullVolume& volume) {
-    if (visible_items_.size() < items.size()) {
-        visible_items_.resize(items.size());
-        visible_instances_.resize(items.size());
-    }
+namespace {
+
+// Writes the places of the items that pass `test` to `found`, which is large enough, and returns how many do.
+template <std::predicate<const SceneItem&> Test_>
+std::uint32_t find_items(std::span<const SceneItem> items, std::span<std::uint32_t> found, const Test_& test) {
     // Tests a block at a time, which the compiler turns into tests of several items at once. Then always writes and
     // only sometimes keeps: there is nothing for the processor to guess.
     constexpr std::size_t k_block_size = 64;
-    std::array<std::uint32_t, k_block_size> visible{};
+    std::array<std::uint32_t, k_block_size> passed{};
     std::uint32_t count = 0;
     for (std::size_t first = 0; first < items.size(); first += k_block_size) {
         const std::span<const SceneItem> block = items.subspan(first, std::min(k_block_size, items.size() - first));
         for (std::size_t i = 0; i < block.size(); ++i) {
-            visible[i] = both(test_sphere(volume, block[i].bounds).visible(), block[i].is_drawn) ? 1u : 0u;
+            passed[i] = test(block[i]) ? 1u : 0u;
         }
         for (std::size_t i = 0; i < block.size(); ++i) {
-            visible_items_[count] = static_cast<std::uint32_t>(first + i);
-            count += visible[i];
+            found[count] = static_cast<std::uint32_t>(first + i);
+            count += passed[i];
         }
     }
-    visible_count_ = count;
+    return count;
+}
+
+} // namespace
+
+void find_around(std::span<const SceneItem> items, const Sphere& sphere, std::vector<std::uint32_t>& found) {
+    found.resize(items.size());
+    found.resize(find_items(items, found, [&sphere](const SceneItem& item) {
+        const math::Vec3 offset = item.bounds.center - sphere.center;
+        const float reach = item.bounds.radius + sphere.radius;
+        return both(math::dot(offset, offset) <= reach * reach, item.is_drawn);
+    }));
+}
+
+void DrawList::reserve(std::size_t item_count) {
+    if (visible_items_.size() < item_count) {
+        visible_items_.resize(item_count);
+        visible_instances_.resize(item_count);
+    }
+}
+
+void DrawList::cull(std::span<const SceneItem> items, const CullVolume& volume) {
+    reserve(items.size());
     volume_ = volume;
+    visible_count_ = find_items(items, visible_items_, [&volume](const SceneItem& item) {
+        return both(test_sphere(volume, item.bounds).visible(), item.is_drawn);
+    });
+}
+
+void DrawList::cull(std::span<const SceneItem> items, std::span<const std::uint32_t> candidates,
+                    const CullVolume& volume) {
+    reserve(candidates.size());
+    volume_ = volume;
+    visible_count_ = 0;
+    for (const std::uint32_t candidate : candidates) {
+        visible_items_[visible_count_] = candidate;
+        visible_count_ += test_sphere(volume, items[candidate].bounds).visible() ? 1 : 0;
+    }
 }
 
 void DrawList::place(SceneItems& scene, InstanceList& instances) const {

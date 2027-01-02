@@ -12,6 +12,9 @@ void ScenePass::setup(gpu::graph::PassBuilder& builder) {
     if (shadow_map) {
         builder.read(*shadow_map, gpu::ResourceState::ShaderRead);
     }
+    if (light_shadow_map) {
+        builder.read(*light_shadow_map, gpu::ResourceState::ShaderRead);
+    }
     light_ = builder.create_texture("scene light",
                                     {.extent = extent, .sample_count = sample_count, .format = k_light_format});
     depth_ = builder.create_texture("scene depth",
@@ -22,7 +25,10 @@ void ScenePass::setup(gpu::graph::PassBuilder& builder) {
 }
 
 void ScenePass::execute(gpu::graph::PassContext& context) {
-    const std::uint32_t shadows = shadow_map ? gpu::bindless_index(context.texture(*shadow_map)) : 0;
+    const auto index_of = [&](const std::optional<gpu::graph::TextureRef>& map) {
+        return map ? gpu::bindless_index(context.texture(*map)) : 0;
+    };
+    const ShadowMaps shadows{.sun = index_of(shadow_map), .lights = index_of(light_shadow_map)};
     record_meshes(context.commands(), solid, shadows);
     if (sky) { // after what hides most of it, before what it shines through
         draw_fullscreen(context.commands(), sky->pipeline, sky->draw);

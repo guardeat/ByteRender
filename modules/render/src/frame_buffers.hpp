@@ -4,6 +4,7 @@
 #include "draw_list.hpp"
 #include "gpu_types.hpp"
 #include "light_grid.hpp"
+#include "light_shadows.hpp"
 #include "material_table.hpp"
 #include "upload_buffer.hpp"
 #include "visible_scene.hpp"
@@ -13,17 +14,19 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace bytee::render::detail {
 
-// Everything a camera or the sun looks into: each view's picture and its shadow maps.
-inline constexpr std::uint32_t k_max_volumes = k_max_views * (1 + k_cascade_count);
+// Everything a camera, the sun or a light looks into: each view's picture and its shadow maps, and those of lights.
+inline constexpr std::uint32_t k_max_volumes = k_max_views * (1 + k_cascade_count) + k_max_light_shadow_maps;
 
 // Where the frame's data is, for the GPU.
 struct FrameAddresses {
     std::uint64_t materials = 0;
     std::uint64_t instance_lists = 0;
     std::uint64_t cascades = 0;
+    std::uint64_t light_shadows = 0;
     std::uint64_t lines = 0;
     std::uint64_t sky = 0;
     std::uint64_t sky_light = 0;
@@ -46,6 +49,8 @@ private:
     UploadBuffer joints_;
     UploadBuffer lines_;
     UploadBuffer cascades_;
+    UploadBuffer light_shadows_;
+    std::vector<GpuLightShadow> gpu_light_shadows_; // what light_shadows_ is written from
     UploadBuffer sky_;
     UploadBuffer materials_;
     std::uint64_t materials_version_ = 0; // of what materials_ holds
@@ -62,6 +67,8 @@ public:
     [[nodiscard]] core::Result<std::uint64_t> write_sky(gpu::Device& device, const GpuSky& sky);
     // Of all views of the frame.
     [[nodiscard]] core::Result<std::uint64_t> write_cascades(gpu::Device& device, std::span<const GpuCascade> cascades);
+    [[nodiscard]] core::Result<std::uint64_t> write_light_shadows(gpu::Device& device,
+                                                                  std::span<const LightShadowMap> maps);
     // Sets what `view` says about lights. Writes nothing if there are none.
     [[nodiscard]] core::Result<void> write_lights(gpu::Device& device, std::uint32_t picture, const LightGrid& lights,
                                                   GpuView& view);

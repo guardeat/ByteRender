@@ -61,14 +61,18 @@ std::uint32_t light_slice(float depth, float near_depth) noexcept {
     return static_cast<std::uint32_t>(math::min(slice, static_cast<float>(k_light_slices - 1)));
 }
 
-void LightGrid::build(const Frame& frame, const CullVolume& view) {
+void LightGrid::build(const Frame& frame, const CullVolume& view, const LightShadows& shadows) {
     lights_.clear();
     grid_ = {};
     find_candidates(frame, view);
     const std::size_t point_count = frame.point_lights().size();
     for (const Candidate& candidate : candidates_) {
-        lights_.push_back(candidate.light < point_count ? to_gpu(frame.point_lights()[candidate.light])
-                                                        : to_gpu(frame.spot_lights()[candidate.light - point_count]));
+        GpuLight& light = lights_.emplace_back(candidate.light < point_count
+                                                   ? to_gpu(frame.point_lights()[candidate.light])
+                                                   : to_gpu(frame.spot_lights()[candidate.light - point_count]));
+        const MapRange maps = shadows.maps_of(candidate.light);
+        light.first_shadow_map = maps.first;
+        light.shadow_map_count = maps.count;
         mark(static_cast<std::uint32_t>(lights_.size() - 1), view);
     }
 }

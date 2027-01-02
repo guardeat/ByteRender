@@ -89,7 +89,7 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, const RendererDesc
     const std::uint32_t sample_count = desc.sample_count;
     BYTEE_TRY(check_sample_count(device, sample_count));
     Pipelines pipelines;
-    BYTEE_TRY(keep(pipelines.mesh, create_mesh_pipelines(device, desc.surfaces, sample_count)));
+    BYTEE_TRY(keep(pipelines.mesh, create_mesh_pipelines(device, desc)));
     BYTEE_TRY(keep(pipelines.sky, create_sky_pipeline(device, sample_count)));
     BYTEE_TRY(keep(pipelines.sky_light, device.create_compute_pipeline({.shader = {.spirv = shaders::sky_light_comp},
                                                                         .debug_name = "sky light"})));
@@ -112,9 +112,9 @@ core::Result<Samplers> create_samplers(gpu::Device& device) {
     BYTEE_TRY(
         keep(samplers.shadow, device.create_sampler({.address_u = gpu::AddressMode::ClampToEdge,
                                                      .address_v = gpu::AddressMode::ClampToEdge,
-                                                     // Lit: at least as near to the sun as what the shadow map shows.
+                                                     // Lit: at least as near to the light as what the shadow map shows.
                                                      .compare = gpu::CompareOp::GreaterOrEqual,
-                                                     .debug_name = "sun shadows"})));
+                                                     .debug_name = "shadows"})));
     BYTEE_TRY(keep(samplers.picture, device.create_sampler({.address_u = gpu::AddressMode::ClampToEdge,
                                                             .address_v = gpu::AddressMode::ClampToEdge,
                                                             .debug_name = "pictures"})));

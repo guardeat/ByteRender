@@ -98,8 +98,8 @@ Four shadow cascades and the color pass would otherwise skin five times, and eve
 
 **All pipelines are made by `create_renderer()`.** A material is numbers in a buffer, not a shader: there are no
 variants to compile later, so the game never stutters over a new material. Pipelines differ only where the GPU demands
-it: opaque, masked, transparent, each showing fronts, backs (mirrored objects) or both; depth only; sky; lines; tone
-mapping.
+it: opaque, masked, transparent, each showing fronts, backs (mirrored objects) or both; depth only, for the sun and for
+lights; sky; lines; tone mapping.
 
 **Three alpha modes.** *Masked* surfaces (leaves, fences) are there or not, need no sorting, throw shadows with holes,
 and get smooth edges from MSAA (alpha to coverage). *Transparent* ones are drawn last, each view's from the farthest to
@@ -120,7 +120,7 @@ materials every frame, so `set_material()` may change the alpha mode of what is 
 - All meshes share large vertex and index buffers: nothing is rebound between draws.
 - **Culling** tests bounding spheres in one linear pass per view, on the CPU. Objects that would cover less than a pixel
   are left out too, as are those whose shadow would be smaller than a texel. The tests have no branches and run on
-  several objects at once.
+  several objects at once. The six maps of a point light first rule out together what the light does not reach.
 - **Threads are the caller's**: `renderer.draw(graph, frame, view, jobs)` takes anything with ByteRuntime's
   `parallel_for`, and spreads looking up, culling and sorting over it. Without one, everything runs on the calling
   thread. The picture and the report are the same with any number of threads (tested).
@@ -139,7 +139,8 @@ tenth of the objects in view; the calling thread is one of the threads. Target: 
 | 100,000 static | 0.32 ms | 0.23 ms | 0.22 ms |
 | 1,000,000 static | 2.9 ms | 1.6 ms | 1.4 ms |
 
-Filling the frame with 100,000 objects takes 0.2 ms more, recording the draw commands 0.01 ms. The GPU needs 0.7 to 0.9
+Four point lights with shadows in the middle of 100,000 moving objects add about 0.3 ms on one thread, and as much on the
+GPU; lights without shadows cost what they did before there were any (measured). Filling the frame with 100,000 objects takes 0.2 ms more, recording the draw commands 0.01 ms. The GPU needs 0.7 to 0.9
 ms for the picture (1920 x 1080, 4 samples per pixel).
 
 ## 7. Looking good by default
@@ -154,7 +155,11 @@ ms for the picture (1920 x 1080, 4 samples per pixel).
 - **The sun casts shadows without being asked**, as far as `Sun::shadow_distance` (0: none). Four shadow maps per view,
   each for a slice of what the camera sees, the nearest the sharpest, fading into each other. Each covers a sphere
   around its slice and moves in whole texels, so shadow edges do not crawl when the camera moves. What is out of the
-  picture still throws its shadow into it. Spot light shadows later.
+  picture still throws its shadow into it.
+- **Point and spot lights cast shadows where asked to** (`casts_shadows`, off by default, because those are not free). A
+  spot light has one shadow map, a point light six around it. The maps depend on no camera, so they are drawn once per
+  frame for all views. `RendererDesc::max_light_shadow_maps` bounds them; the nearest lights come first, and the report
+  says how many had to go without. Nothing nearer than `shadow_start` throws a shadow: lamps have glass.
 - Without a sky, the background color takes its place: it is seen, and it is the ambient light.
 - HDR inside, tone mapped at the end: colors up to 0.8 come out unchanged, brighter ones approach white. Exposure is one
   number of the camera.
@@ -267,7 +272,7 @@ auto material = renderer->assets().add_material({.alpha_mode = render::AlphaMode
                                                  .surface = surfaces::shield,
                                                  .parameters = {{{0.2f, 0.7f, 1.0f, 0.0f}}}});
 ```
-`create_renderer()` makes their pipelines, nine per surface and six for shadows, so the rule "no pipeline later" holds.
+`create_renderer()` makes their pipelines, nine per surface and twelve for shadows, so the rule "no pipeline later" holds.
 A surface is named by what it is called, so a material from a file can name it, too (`SurfaceId{"shield"}`), and
 captures do.
 

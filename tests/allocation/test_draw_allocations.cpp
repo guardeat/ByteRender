@@ -64,7 +64,7 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
             frame.sky = render::Sky{};
             frame.add(group);
             frame.add({.mesh = skinned, .transform = {.translation = {0.0f, 0.0f, -5.0f}}}, pose);
-            frame.add_light(render::PointLight{.position = {0.0f, 0.0f, -5.0f}});
+            frame.add_light(render::PointLight{.position = {0.0f, 0.0f, -5.0f}, .casts_shadows = true});
             frame.add_line({}, {0.0f, 0.0f, -5.0f}, {1.0f, 1.0f, 1.0f, 1.0f});
             for (int i = 0; i < 5000; ++i) {
                 const float x = static_cast<float>(i % 20) - 10.0f;

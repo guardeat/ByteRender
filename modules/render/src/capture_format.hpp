@@ -15,7 +15,7 @@
 namespace bytee::render::detail {
 
 inline constexpr std::uint64_t k_capture_magic = 0x5041434545545942; // "BYTEECAP"
-inline constexpr std::uint32_t k_capture_version = 4;                // changes with everything below
+inline constexpr std::uint32_t k_capture_version = 5;                // changes with everything below
 
 // A Frame with its lists open to be filled.
 struct FrameContents {
@@ -191,6 +191,29 @@ void exchange(Stream_& stream, Sky& sky) {
 }
 
 template <class Stream_>
+void exchange(Stream_& stream, PointLight& light) {
+    stream.value(light.position);
+    stream.value(light.color);
+    stream.value(light.intensity);
+    stream.value(light.range);
+    exchange(stream, light.casts_shadows);
+    stream.value(light.shadow_start);
+}
+
+template <class Stream_>
+void exchange(Stream_& stream, SpotLight& light) {
+    stream.value(light.position);
+    stream.value(light.direction);
+    stream.value(light.color);
+    stream.value(light.intensity);
+    stream.value(light.range);
+    stream.value(light.inner_angle);
+    stream.value(light.outer_angle);
+    exchange(stream, light.casts_shadows);
+    stream.value(light.shadow_start);
+}
+
+template <class Stream_>
 void exchange(Stream_& stream, CaptureView& view) {
     stream.value(view.camera);
     stream.value(view.picture_size);
@@ -219,8 +242,8 @@ void exchange(Stream_& stream, FrameContents& frame) {
         stream.list(posed.joints);
     });
     stream.list(frame.line_vertices);
-    stream.list(frame.point_lights);
-    stream.list(frame.spot_lights);
+    exchange_each(stream, frame.point_lights, [&](PointLight& light) { exchange(stream, light); });
+    exchange_each(stream, frame.spot_lights, [&](SpotLight& light) { exchange(stream, light); });
 }
 
 } // namespace bytee::render::detail

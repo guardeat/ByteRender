@@ -7,11 +7,13 @@
 #include "frame_buffers.hpp"
 #include "light_grid.hpp"
 #include "line_pass.hpp"
+#include "picture_context.hpp"
 #include "resolve_pass.hpp"
 #include "scene_pass.hpp"
 #include "shadow_pass.hpp"
 #include "tone_map_pass.hpp"
 #include "visible_scene.hpp"
+#include "volumes.hpp"
 
 #include <bytee/render/renderer.hpp>
 
@@ -21,27 +23,6 @@
 #include <vector>
 
 namespace bytee::render::detail {
-
-// Everything the cameras and the sun look at. Those of the views come first, in their order.
-struct Volumes {
-    std::vector<CullVolume> all;
-    std::vector<GpuCascade> cascades; // those that belong to a cascade, for the GPU
-};
-
-// What the pictures of a frame have in common.
-struct PictureContext {
-    gpu::Device& device;
-    gpu::graph::RenderGraph& graph;
-    const Frame& frame;
-    const VisibleScene& scene;
-    const FixedResources& fixed;
-    FrameBuffers& buffers;
-    FrameAddresses addresses;
-    gpu::graph::BufferRef sky_light;
-    std::optional<gpu::graph::BufferRef> skinned_buffer; // none: nothing is skinned
-    VertexSource skinned_vertices;
-    std::vector<Problem>& problems;
-};
 
 // One view of the frame, and the passes that draw it. The graph refers to the passes until it has executed.
 class Picture {
@@ -55,6 +36,7 @@ private:
     std::uint32_t first_cascade_volume_ = 0;
     std::uint32_t first_cascade_ = 0; // among all cascades
     LightGrid lights_;
+    std::optional<gpu::graph::TextureRef> shadow_map_; // of the sun, once its passes are in the graph
 
     std::array<ShadowPass, k_cascade_count> shadow_passes_;
     ScenePass scene_pass_;
@@ -66,7 +48,8 @@ private:
 public:
     void begin(const View& view, core::Extent3D extent, Volumes& volumes);
     // After every picture has begun.
-    void add_cascades(const Frame& frame, std::uint32_t resolution, Volumes& volumes);
+    void add_cascades(const Frame& frame, std::uint32_t resolution, Volumes& volumes,
+                      std::vector<GpuCascade>& cascades);
 
     [[nodiscard]] core::Result<void> add_passes(const PictureContext& context);
     [[nodiscard]] ViewReport report(const VisibleScene& scene) const;

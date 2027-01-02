@@ -4,11 +4,14 @@
 
 #include <bytee/render/detail/keep.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace bytee::render::detail {
 
 namespace {
+
+constexpr std::uint32_t k_min_light_layers = 2; // the shaders read an array, which a texture with one layer is not
 
 static_assert(k_max_frame_objects <= k_max_instances);
 static_assert(k_max_frame_static_groups < k_max_instance_lists); // one list is the frame's own
@@ -58,13 +61,15 @@ RendererState::RendererState(gpu::Device& device, AssetStore& assets, FixedResou
     : device_(device)
     , assets_(assets)
     , fixed_(std::move(fixed))
-    , buffers_(frames_in_flight) {}
+    , buffers_(frames_in_flight)
+    , light_shadow_passes_(std::max(fixed_.light_shadows.max_maps, k_min_light_layers)) {}
 
 core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views,
                                        const ParallelFor& parallel_for) {
     BYTEE_TRY(validate(frame, views));
     report_.problems.clear();
     report_.views.clear();
+    report_.light_shadows = {};
     const std::uint32_t last_buffer_index = buffer_index_;
     buffer_index_ = (buffer_index_ + 1) % static_cast<std::uint32_t>(buffers_.size());
     assets_.begin_draw();
@@ -86,17 +91,20 @@ core::Result<void> RendererState::add_passes(gpu::graph::RenderGraph& graph, con
     const gpu::graph::BufferRef sky_light = add_sky_light_pass(graph, addresses);
     std::optional<gpu::graph::BufferRef> skinned;
     BYTEE_TRY(keep(skinned, add_skin_pass(graph)));
-    const PictureContext context{.device = device_,
-                                 .graph = graph,
-                                 .frame = frame,
-                                 .scene = scene_,
-                                 .fixed = fixed_,
-                                 .buffers = buffers(),
-                                 .addresses = addresses,
-                                 .sky_light = sky_light,
-                                 .skinned_buffer = skinned,
-                                 .skinned_vertices = skinned ? skinned_vertices_.source(device_) : VertexSource{},
-                                 .problems = report_.problems};
+    PictureContext context{.device = device_,
+                           .graph = graph,
+                           .frame = frame,
+                           .scene = scene_,
+                           .fixed = fixed_,
+                           .light_shadows = light_shadows_,
+                           .buffers = buffers(),
+                           .addresses = addresses,
+                           .sky_light = sky_light,
+                           .skinned_buffer = skinned,
+                           .skinned_vertices = skinned ? skinned_vertices_.source(device_) : VertexSource{},
+                           .light_shadow_map = {},
+                           .problems = report_.problems};
+    BYTEE_TRY(keep(context.light_shadow_map, add_light_shadow_passes(context, views.front().camera.position)));
     for (Picture& picture : std::span{pictures_}.first(views.size())) {
         BYTEE_TRY(picture.add_passes(context));
         report_.views.push_back(picture.report(scene_));
@@ -106,14 +114,24 @@ core::Result<void> RendererState::add_passes(gpu::graph::RenderGraph& graph, con
 
 void RendererState::begin_pictures(const gpu::graph::RenderGraph& graph, const Frame& frame,
                                    std::span<const View> views) {
-    volumes_.all.clear();
-    volumes_.cascades.clear();
+    volumes_.clear();
+    cascades_.clear();
     for (std::size_t i = 0; i < views.size(); ++i) {
         pictures_[i].begin(views[i], graph.texture(views[i].target).desc.extent, volumes_);
     }
     for (Picture& picture : std::span{pictures_}.first(views.size())) {
-        picture.add_cascades(frame, fixed_.shadow_resolution, volumes_);
+        picture.add_cascades(frame, fixed_.shadow_resolution, volumes_, cascades_);
     }
+    find_light_shadows(frame, volumes_.all().first(views.size()));
+}
+
+void RendererState::find_light_shadows(const Frame& frame, std::span<const CullVolume> cameras) {
+    light_shadows_.find(frame, cameras, fixed_.light_shadows);
+    if (light_shadows_.left_out() > 0) {
+        count_problem(report_.problems, ProblemKind::TooManyLightShadows, 0, light_shadows_.left_out());
+    }
+    first_light_volume_ = static_cast<std::uint32_t>(volumes_.all().size());
+    light_shadows_.add_casters(volumes_);
 }
 
 core::Result<FrameAddresses> RendererState::prepare(const Frame& frame, const ParallelFor& parallel_for) {
@@ -122,7 +140,7 @@ core::Result<FrameAddresses> RendererState::prepare(const Frame& frame, const Pa
     {
         const AssetStore::Reader assets{assets_};
         BYTEE_TRY(keep(addresses.materials, buffers().write_materials(device_, assets.materials())));
-        scene_.find(frame, volumes_.all, assets, report_.problems, parallel_for);
+        scene_.find(frame, volumes_, assets, report_.problems, parallel_for);
 
         const SkyTextureId sky_texture = frame.sky ? frame.sky->texture : SkyTextureId{};
         sky = to_gpu(frame, assets.sky_texture(sky_texture), fixed_.samplers.material);
@@ -131,7 +149,8 @@ core::Result<FrameAddresses> RendererState::prepare(const Frame& frame, const Pa
         }
     }
     BYTEE_TRY(keep(addresses.instance_lists, buffers().write_instances(device_, scene_)));
-    BYTEE_TRY(keep(addresses.cascades, buffers().write_cascades(device_, volumes_.cascades)));
+    BYTEE_TRY(keep(addresses.cascades, buffers().write_cascades(device_, cascades_)));
+    BYTEE_TRY(keep(addresses.light_shadows, buffers().write_light_shadows(device_, light_shadows_.maps())));
     BYTEE_TRY(keep(addresses.lines, buffers().write_lines(device_, frame.line_vertices())));
     BYTEE_TRY(keep(addresses.sky, buffers().write_sky(device_, sky)));
     return addresses;
@@ -167,6 +186,35 @@ core::Result<std::optional<gpu::graph::BufferRef>> RendererState::add_skin_pass(
     skin_pass_.jobs = scene_.skin_jobs();
     graph.add_pass("skin", skin_pass_);
     return skin_pass_.output;
+}
+
+core::Result<std::optional<gpu::graph::TextureRef>>
+RendererState::add_light_shadow_passes(const PictureContext& context, math::Vec3 camera_position) {
+    const std::span<const LightShadowMap> maps = light_shadows_.maps();
+    if (maps.empty()) {
+        return std::nullopt;
+    }
+    ShadowMapDesc desc{.name = "light shadows",
+                       .layer_count = std::max(static_cast<std::uint32_t>(maps.size()), k_min_light_layers),
+                       .resolution = fixed_.light_shadows.resolution,
+                       .camera_position = camera_position,
+                       .pipelines = fixed_.pipelines.mesh.light_shadow};
+    for (std::uint32_t i = 0; i < desc.layer_count; ++i) {
+        desc.layer = i;
+        desc.volume.reset();
+        if (i < maps.size()) {
+            desc.volume = first_light_volume_ + i;
+            desc.world_to_shadow = maps[i].world_to_shadow;
+            const ViewReport drawn = scene_.draw_lists()[*desc.volume].report();
+            report_.light_shadows.draw_calls += drawn.draw_calls;
+            report_.light_shadows.triangles += drawn.triangles;
+        }
+        gpu::graph::TextureRef texture;
+        BYTEE_TRY(keep(texture, light_shadow_passes_[i].add_to_graph(context, desc)));
+        desc.shared_map = texture; // the first one creates it
+    }
+    report_.light_shadows.maps = static_cast<std::uint32_t>(maps.size());
+    return desc.shared_map;
 }
 
 } // namespace bytee::render::detail

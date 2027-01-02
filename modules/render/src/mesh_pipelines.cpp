@@ -89,32 +89,42 @@ core::Result<gpu::GraphicsPipeline> create_scene_pipeline(gpu::Device& device, c
                                             .debug_name = "mesh"});
 }
 
+// What is nearer than the near plane still throws a shadow of the sun, but none of a light: that is the lamp itself.
+enum class NearPlane : std::uint8_t { Clamps, Cuts };
+
 core::Result<gpu::GraphicsPipeline> create_shadow_pipeline(gpu::Device& device, const SurfaceShaders& shaders,
-                                                           MeshVariant variant) {
+                                                           MeshVariant variant, NearPlane near_plane) {
     const bool masked = variant.alpha == AlphaMode::Masked;
     return device.create_graphics_pipeline(
         {.vertex = {.spirv = masked ? shaders.masked_shadow_vertex : shaders.shadow_vertex},
          .fragment = {.spirv = masked ? shaders.masked_shadow : Shader{}},
          .depth_format = k_shadow_format,
          .cull = cull_mode(variant.sides),
-         .depth = {.test = true, .write = true, .bias = k_shadow_bias, .clamp = true},
-         .debug_name = "sun shadow"});
+         .depth = {.test = true, .write = true, .bias = k_shadow_bias, .clamp = near_plane == NearPlane::Clamps},
+         .debug_name = near_plane == NearPlane::Clamps ? "sun shadow" : "light shadow"});
 }
 
 } // namespace
 
-core::Result<MeshPipelines> create_mesh_pipelines(gpu::Device& device, std::span<const Surface> surfaces,
-                                                  std::uint32_t sample_count) {
+core::Result<MeshPipelines> create_mesh_pipelines(gpu::Device& device, const RendererDesc& desc) {
+    const std::span<const Surface> surfaces = desc.surfaces;
+    const bool lights_cast_shadows = desc.max_light_shadow_maps > 0;
     const std::size_t count = (surfaces.size() + 1) * k_variants_per_surface;
     MeshPipelines pipelines{.scene = std::vector<gpu::GraphicsPipeline>(count),
-                            .shadow = std::vector<gpu::GraphicsPipeline>(count)};
+                            .sun_shadow = std::vector<gpu::GraphicsPipeline>(count),
+                            .light_shadow = std::vector<gpu::GraphicsPipeline>(lights_cast_shadows ? count : 0)};
     for (std::size_t i = 0; i < count; ++i) {
         const MeshVariant variant = variant_at(i);
         const SurfaceShaders shaders =
             variant.surface == k_plain_surface ? k_plain_shaders : shaders_of(surfaces[variant.surface - 1]);
-        BYTEE_TRY(keep(pipelines.scene[i], create_scene_pipeline(device, shaders, variant, sample_count)));
-        if (variant.alpha != AlphaMode::Transparent) {
-            BYTEE_TRY(keep(pipelines.shadow[i], create_shadow_pipeline(device, shaders, variant)));
+        BYTEE_TRY(keep(pipelines.scene[i], create_scene_pipeline(device, shaders, variant, desc.sample_count)));
+        if (variant.alpha == AlphaMode::Transparent) {
+            continue;
+        }
+        BYTEE_TRY(keep(pipelines.sun_shadow[i], create_shadow_pipeline(device, shaders, variant, NearPlane::Clamps)));
+        if (lights_cast_shadows) {
+            BYTEE_TRY(
+                keep(pipelines.light_shadow[i], create_shadow_pipeline(device, shaders, variant, NearPlane::Cuts)));
         }
     }
     return pipelines;

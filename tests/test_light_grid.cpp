@@ -56,7 +56,7 @@ TEST_CASE("Every pixel asks every light that reaches it, and few others") {
         const render::Camera camera =
             render::camera_looking_at(eye, eye + math::Vec3{between(-1.0f, 1.0f), between(-0.5f, 0.5f), 1.0f});
         detail::LightGrid lights;
-        lights.build(frame, volume_of(camera));
+        lights.build(frame, volume_of(camera), {});
         const float tangent = std::tan(camera.vertical_fov * 0.5f);
         for (int i = 0; i < 2000; ++i) {
             const float x = fraction(engine);
@@ -94,7 +94,7 @@ TEST_CASE("Too many lights: the farthest are left out") {
             render::PointLight{.position = {0.0f, 0.0f, -5.0f - static_cast<float>(k_count - i)}, .range = 1.0f});
     }
     detail::LightGrid lights;
-    lights.build(frame, volume_of({}));
+    lights.build(frame, volume_of({}), {});
     CHECK(lights.dropped() == 100);
     REQUIRE(lights.lights().size() == detail::k_max_view_lights);
     CHECK(lights.lights().front().position.z == -6.0f);
@@ -102,7 +102,7 @@ TEST_CASE("Too many lights: the farthest are left out") {
                                  [](const detail::GpuLight& light) { return light.position.z; }));
 
     frame.clear();
-    lights.build(frame, volume_of({}));
+    lights.build(frame, volume_of({}), {});
     CHECK(lights.dropped() == 0);
     CHECK(lights.lights().empty());
 }
@@ -115,6 +115,6 @@ TEST_CASE("Lights that light nothing are left out") {
     frame.add_light(render::PointLight{.position = {std::nanf(""), 0.0f, -5.0f}});
     frame.add_light(render::PointLight{.position = {0.0f, 0.0f, 20.0f}});
     detail::LightGrid lights;
-    lights.build(frame, volume_of({}));
+    lights.build(frame, volume_of({}), {});
     CHECK(lights.lights().empty());
 }

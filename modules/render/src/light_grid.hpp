@@ -1,6 +1,7 @@
 #pragma once
 
 #include "culling.hpp"
+#include "light_shadows.hpp"
 
 #include <bytee/math/vec.hpp>
 #include <bytee/render/frame.hpp>
@@ -28,8 +29,10 @@ struct GpuLight { // shaders/lights.glsl
     float cone_scale = 0.0f;
     math::Vec3 direction;     // the way its light travels
     float cone_offset = 1.0f; // brightness: (cos(angle) * scale + offset)^2, clamped; always 1 for point lights
+    std::uint32_t first_shadow_map = 0;
+    std::uint32_t shadow_map_count = 0; // 0: casts no shadows; 6: one for each direction
 };
-static_assert(sizeof(GpuLight) == 48);
+static_assert(sizeof(GpuLight) == 56);
 
 // Which lights reach which part of a picture. The lights are sorted by distance. A tile of the picture has one bit for
 // each light that touches it; a slice of the distance knows the first and the last light in it. A pixel asks the lights
@@ -58,8 +61,8 @@ private:
     std::uint32_t dropped_ = 0;
 
 public:
-    // `view`: that of a camera.
-    void build(const Frame& frame, const CullVolume& view);
+    // `view`: that of a camera. `shadows`: those of the frame.
+    void build(const Frame& frame, const CullVolume& view, const LightShadows& shadows);
 
     [[nodiscard]] std::span<const GpuLight> lights() const noexcept { return lights_; }
     [[nodiscard]] const GpuLightGrid& grid() const noexcept { return grid_; }

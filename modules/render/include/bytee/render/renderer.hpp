@@ -22,7 +22,8 @@ namespace detail {
 class RendererState;
 } // namespace detail
 
-inline constexpr std::uint32_t k_max_views = 8; // of one draw()
+inline constexpr std::uint32_t k_max_views = 8;              // of one draw()
+inline constexpr std::uint32_t k_max_light_shadow_maps = 64; // that RendererDesc::max_light_shadow_maps can ask for
 
 struct RendererDesc {
     gpu::Format target_format = gpu::Format::BGRA8Srgb; // of every View::target
@@ -33,6 +34,12 @@ struct RendererDesc {
     // Texels per side of each of the four shadow maps a view has where the sun shines: 64 to 8192. Twice as many make
     // shadows twice as sharp, for four times the memory (at 2048: 64 MB per view).
     std::uint32_t shadow_resolution = 2048;
+    // For the shadows of point and spot lights (PointLight::casts_shadows): how many maps a frame can have, and the
+    // texels per side of each, 64 to 8192. A spot light needs one map, a point light six. Lights beyond it shine
+    // without shadows, the farthest from every camera first, and the report says so. Memory is used for as many maps as
+    // there are at the time (at 1024: 4 MB each). 0: none, ever, which also makes create_renderer() faster.
+    std::uint32_t max_light_shadow_maps = 24;
+    std::uint32_t light_shadow_resolution = 1024;
     // The program's own ways for materials to look, for MaterialDesc::surface; at most k_max_surfaces. Read by
     // create_renderer() only. Each takes some milliseconds to compile.
     std::span<const Surface> surfaces;
