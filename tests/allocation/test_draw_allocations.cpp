@@ -51,7 +51,7 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
         graph.reset();
         const gpu::graph::TextureRef target_ref = graph.import_texture(
             "target", target, {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::ColorAttachment});
-        const render::View view{.camera = {}, .target = target_ref};
+        const render::View view{.camera = {.bloom = 0.1f}, .target = target_ref};
         const std::size_t drawing =
             allocations_of([&] { REQUIRE(renderer.draw(graph, frame, view, threads).has_value()); });
         REQUIRE(graph.execute().has_value());

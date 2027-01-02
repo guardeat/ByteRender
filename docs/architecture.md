@@ -236,7 +236,8 @@ instead of in tone mapping; they are averaged as they will look, so edges stay t
 of this costs anything.
 
 **Bloom** (`Camera::bloom`) is built in, because nearly everyone wants it and a good one is work. Inside, it is an
-effect.
+effect, after the program's own. It scatters light instead of adding some: there is no threshold to tune, and even
+surfaces stay exactly as they are, however strong it is (tested).
 
 **Surfaces** (`RendererDesc::surfaces`, `MaterialDesc::surface`) are functions in GLSL that decide what a material looks
 like at each place: color, roughness, normal, glow, opacity, from textures, four vectors of the material's own numbers

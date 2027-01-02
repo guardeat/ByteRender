@@ -18,6 +18,8 @@ struct Pipelines {
     MeshPipelines shadow; // none for AlphaMode::Transparent
     gpu::GraphicsPipeline sky;
     gpu::GraphicsPipeline resolve;
+    gpu::GraphicsPipeline bloom_down;
+    gpu::GraphicsPipeline bloom_up;
     gpu::GraphicsPipeline tone_map;
     gpu::GraphicsPipeline lines;
     gpu::ComputePipeline skin;
@@ -29,7 +31,8 @@ struct Pipelines {
 
 struct Samplers {
     gpu::Sampler material;
-    gpu::Sampler shadow; // compares depths
+    gpu::Sampler shadow;  // compares depths
+    gpu::Sampler picture; // bilinear, up to the edge
 };
 
 [[nodiscard]] core::Result<Samplers> create_samplers(gpu::Device& device);

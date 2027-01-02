@@ -1,4 +1,4 @@
-// A thousand lights wander over a field of pillars at night.
+// A thousand lights wander over a field of pillars at night, and glow (bloom).
 
 #include "loading.hpp"
 #include "sample.hpp"
@@ -6,7 +6,9 @@
 #include <bytee/math/scalar.hpp>
 #include <bytee/render/color.hpp>
 
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <random>
 #include <utility>
 #include <vector>
@@ -19,16 +21,24 @@ namespace {
 
 constexpr int k_light_count = 1000;
 constexpr float k_half_size = 45.0f;
+constexpr std::size_t k_color_count = 12;
 
 struct Firefly {
     math::Vec3 home;
-    math::Vec3 color;
+    std::size_t color = 0; // of k_color_count
     float phase = 0.0f;
 };
+
+math::Vec3 color_of(std::size_t index) noexcept {
+    const float hue = static_cast<float>(index) / k_color_count * math::k_two_pi;
+    return {0.55f + 0.45f * std::cos(hue), 0.55f + 0.45f * std::cos(hue - 2.1f), 0.55f + 0.45f * std::cos(hue + 2.1f)};
+}
 
 class LightsScene final : public bytee::samples::Scene {
 private:
     render::StaticGroupId field_;
+    render::MeshId body_;
+    std::array<render::MaterialId, k_color_count> glow_;
     std::vector<Firefly> fireflies_;
     float time_ = 0.0f;
 
@@ -39,6 +49,10 @@ public:
         const render::MeshId pillar = loader.mesh(render::make_box({0.3f, 1.2f, 0.3f}));
         const render::MaterialId floor = loader.material({.base_color = render::srgb(0x8A8F98), .roughness = 0.35f});
         const render::MaterialId stone = loader.material({.base_color = render::srgb(0xD8D4CC), .roughness = 0.7f});
+        body_ = loader.mesh(render::make_sphere(0.07f, 8, 16));
+        for (std::size_t i = 0; i < k_color_count; ++i) {
+            glow_[i] = loader.material({.base_color = {}, .emissive = color_of(i) * 12.0f});
+        }
         BYTEE_TRY(std::move(loader).result());
 
         std::vector<render::Object> objects{{.mesh = ground, .material = floor}};
@@ -56,11 +70,10 @@ public:
         std::mt19937 engine{3}; // NOLINT: the same lights every time
         std::uniform_real_distribution<float> fraction{0.0f, 1.0f};
         for (int i = 0; i < k_light_count; ++i) {
-            const float hue = fraction(engine) * math::k_two_pi;
+            const std::size_t color = engine() % k_color_count;
             fireflies_.push_back({.home = {(fraction(engine) * 2.0f - 1.0f) * k_half_size, 0.4f + fraction(engine),
                                            (fraction(engine) * 2.0f - 1.0f) * k_half_size},
-                                  .color = {0.55f + 0.45f * std::cos(hue), 0.55f + 0.45f * std::cos(hue - 2.1f),
-                                            0.55f + 0.45f * std::cos(hue + 2.1f)},
+                                  .color = color,
                                   .phase = fraction(engine) * math::k_two_pi});
         }
         return {};
@@ -72,13 +85,14 @@ public:
         frame.add(field_);
         for (const Firefly& firefly : fireflies_) {
             const float turn = time_ * 0.7f + firefly.phase;
-            frame.add_light(
-                render::PointLight{.position = firefly.home + math::Vec3{std::sin(turn), 0.0f, std::cos(turn)},
-                                   .color = firefly.color,
-                                   .range = 3.5f});
+            const math::Vec3 place = firefly.home + math::Vec3{std::sin(turn), 0.0f, std::cos(turn)};
+            frame.add_light(render::PointLight{.position = place, .color = color_of(firefly.color), .range = 3.5f});
+            frame.add({.mesh = body_, .material = glow_[firefly.color], .transform = {.translation = place}});
         }
         const float turn = time_ * 0.05f;
-        return render::camera_looking_at({std::sin(turn) * 30.0f, 9.0f, std::cos(turn) * 30.0f}, {});
+        render::Camera camera = render::camera_looking_at({std::sin(turn) * 30.0f, 9.0f, std::cos(turn) * 30.0f}, {});
+        camera.bloom = 0.15f;
+        return camera;
     }
 };
 

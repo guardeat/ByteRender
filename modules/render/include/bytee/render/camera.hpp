@@ -14,6 +14,9 @@ struct Camera {
     float vertical_fov = math::radians(60.0f);
     float z_near = 0.1f;
     float exposure = 1.0f; // multiplies all light
+    // The part of the light the lens scatters, from 0 to 1: bright things glow. 0.05 is subtle, 0.2 a dream; 0 costs
+    // nothing.
+    float bloom = 0.0f;
 };
 
 // From the camera to places of its picture: `forward + x * right + y * up`, x and y from -1 (left, bottom) to 1. Times

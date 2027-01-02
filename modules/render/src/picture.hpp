@@ -1,5 +1,6 @@
 #pragma once
 
+#include "bloom.hpp"
 #include "cascades.hpp"
 #include "culling.hpp"
 #include "fixed_resources.hpp"
@@ -58,6 +59,7 @@ private:
     std::array<ShadowPass, k_cascade_count> shadow_passes_;
     ScenePass scene_pass_;
     ResolvePass resolve_pass_; // only for effects
+    Bloom bloom_;
     ToneMapPass tone_map_pass_;
     LinePass line_pass_;
 
@@ -72,7 +74,8 @@ public:
 private:
     [[nodiscard]] core::Result<void> add_shadow_passes(const PictureContext& context);
     [[nodiscard]] core::Result<void> add_scene_pass(const PictureContext& context);
-    // The light that is left after the view's effects.
+    [[nodiscard]] bool has_effects() const noexcept { return !view_.effects.empty() || view_.camera.bloom > 0.0f; }
+    // The light that is left after the view's effects and bloom.
     [[nodiscard]] core::Result<gpu::graph::TextureRef> add_effects(const PictureContext& context);
     void add_tone_map_pass(const PictureContext& context, gpu::graph::TextureRef light);
     void add_line_pass(const PictureContext& context);

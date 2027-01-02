@@ -34,7 +34,7 @@ commit. Features are validated by headless image tests first.
 Nothing here is for one kind of game (architecture §13); water, shields or grass are samples.
 - [x] **Step 16 — Effects.** The caller's passes between the scene and tone mapping, with the distance of everything.
   Sample `10_effects`: fog.
-- [ ] **Step 17 — Bloom.** Built in, one number on the camera, made of Step 16's parts.
+- [x] **Step 17 — Bloom.** Built in, one number on the camera, made of Step 16's parts.
 - [ ] **Step 18 — Surfaces.** Materials with a GLSL function of the program's own; lighting stays the library's.
 - [ ] **Step 19 — Moving vertices.** The same functions may move vertices, shadows included.
 

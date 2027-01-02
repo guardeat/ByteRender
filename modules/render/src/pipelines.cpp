@@ -1,5 +1,7 @@
 #include "pipelines.hpp"
 
+#include "bloom_down.frag.hpp"
+#include "bloom_up.frag.hpp"
 #include "fullscreen.vert.hpp"
 #include "keep.hpp"
 #include "lines.frag.hpp"
@@ -102,6 +104,13 @@ core::Result<gpu::GraphicsPipeline> create_resolve_pipeline(gpu::Device& device)
                                             .debug_name = "resolve"});
 }
 
+core::Result<gpu::GraphicsPipeline> create_bloom_pipeline(gpu::Device& device, std::span<const std::uint32_t> shader) {
+    return device.create_graphics_pipeline({.vertex = {.spirv = shaders::fullscreen_vert},
+                                            .fragment = {.spirv = shader},
+                                            .color_formats = std::span{&k_light_format, 1},
+                                            .debug_name = "bloom"});
+}
+
 core::Result<gpu::GraphicsPipeline> create_line_pipeline(gpu::Device& device, gpu::Format target_format) {
     return device.create_graphics_pipeline({.vertex = {.spirv = shaders::lines_vert},
                                             .fragment = {.spirv = shaders::lines_frag},
@@ -148,6 +157,8 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target
     BYTEE_TRY(keep(pipelines.sky_light, device.create_compute_pipeline({.shader = {.spirv = shaders::sky_light_comp},
                                                                         .debug_name = "sky light"})));
     BYTEE_TRY(keep(pipelines.resolve, create_resolve_pipeline(device)));
+    BYTEE_TRY(keep(pipelines.bloom_down, create_bloom_pipeline(device, shaders::bloom_down_frag)));
+    BYTEE_TRY(keep(pipelines.bloom_up, create_bloom_pipeline(device, shaders::bloom_up_frag)));
     BYTEE_TRY(keep(pipelines.tone_map, create_tone_map_pipeline(device, target_format)));
     BYTEE_TRY(keep(pipelines.lines, create_line_pipeline(device, target_format)));
     BYTEE_TRY(keep(pipelines.skin,
@@ -167,6 +178,9 @@ core::Result<Samplers> create_samplers(gpu::Device& device) {
                                                      // Lit: at least as near to the sun as what the shadow map shows.
                                                      .compare = gpu::CompareOp::GreaterOrEqual,
                                                      .debug_name = "sun shadows"})));
+    BYTEE_TRY(keep(samplers.picture, device.create_sampler({.address_u = gpu::AddressMode::ClampToEdge,
+                                                            .address_v = gpu::AddressMode::ClampToEdge,
+                                                            .debug_name = "pictures"})));
     return samplers;
 }
 

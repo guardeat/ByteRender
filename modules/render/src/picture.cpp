@@ -5,6 +5,7 @@
 
 #include <bytee/math/scalar.hpp>
 
+#include <algorithm>
 #include <utility>
 
 namespace bytee::render::detail {
@@ -135,7 +136,7 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
     }
     scene_pass_.extent = extent_;
     scene_pass_.sample_count = context.fixed.sample_count;
-    scene_pass_.keeps_depth = !view_.effects.empty();
+    scene_pass_.keeps_depth = has_effects();
     scene_pass_.solid = mesh_commands(context, objects.solid_draws(), context.fixed.pipelines.mesh, *view);
     scene_pass_.transparent = mesh_commands(context, objects.transparent_draws(), context.fixed.pipelines.mesh, *view);
     scene_pass_.background = context.frame.background;
@@ -155,7 +156,7 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
 }
 
 core::Result<gpu::graph::TextureRef> Picture::add_effects(const PictureContext& context) {
-    if (view_.effects.empty()) {
+    if (!has_effects()) {
         return scene_pass_.light();
     }
     resolve_pass_.source_light = scene_pass_.light();
@@ -179,6 +180,13 @@ core::Result<gpu::graph::TextureRef> Picture::add_effects(const PictureContext& 
                                     light.extent.width, light.extent.height, light.sample_count, extent_.width,
                                     extent_.height);
         }
+    }
+    if (view_.camera.bloom > 0.0f) {
+        bloom_.down_pipeline = context.fixed.pipelines.bloom_down;
+        bloom_.up_pipeline = context.fixed.pipelines.bloom_up;
+        bloom_.sampler = context.fixed.samplers.picture;
+        bloom_.strength = std::min(view_.camera.bloom, 1.0f);
+        scene.light = bloom_.add_passes(context.graph, scene);
     }
     return scene.light;
 }
