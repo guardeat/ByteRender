@@ -44,7 +44,7 @@ TEST_CASE_FIXTURE(EffectsFixture, "An effect that changes nothing leaves the pic
     add_square(0.5f);
     const Rgba8Image without = draw(camera);
     const std::array effects{render::Effect{first}};
-    this->effects = effects;
+    view_effects = effects;
     const Rgba8Image with = draw(camera);
     CHECK(std::ranges::equal(without.pixels, with.pixels, [](Rgba8 a, Rgba8 b) { return is_near(a, b, 2); }));
     CHECK(is_near(center(without), center(with), 1));
@@ -55,9 +55,9 @@ TEST_CASE_FIXTURE(EffectsFixture, "Effects follow each other in their order") {
     first.factor = {3.0f, 3.0f, 3.0f};
     second.offset = {0.2f, 0.0f, 0.0f};
     const std::array effects{render::Effect{first}, render::Effect{second}};
-    this->effects = effects;
+    view_effects = effects;
     const Rgba8 changed = center(draw(camera));
-    this->effects = {};
+    view_effects = {};
     frame.background = {0.5f, 0.3f, 0.3f};
     CHECK(is_near(changed, center(draw(camera)), 1));
 }
@@ -70,9 +70,9 @@ TEST_CASE_FIXTURE(EffectsFixture, "Effects know how far everything is") {
         renderer = make_renderer(device, sample_count);
         frame.clear();
         add_square(0.0f);
-        this->effects = effects;
+        view_effects = effects;
         const Rgba8Image image = draw(camera);
-        this->effects = {};
+        view_effects = {};
         frame.clear();
         frame.background = {0.35f, 0.35f, 0.35f}; // the front of the box is 3.5 away
         CHECK(is_near(center(image), center(draw(camera)), 1));
@@ -83,7 +83,7 @@ TEST_CASE_FIXTURE(EffectsFixture, "Effects know how far everything is") {
 TEST_CASE_FIXTURE(EffectsFixture, "Edges of very bright things stay smooth with effects") {
     add_square(100.0f);
     const std::array effects{render::Effect{first}};
-    this->effects = effects;
+    view_effects = effects;
     CHECK(std::ranges::count_if(draw(camera).pixels, [](Rgba8 pixel) { return pixel.g > 60 && pixel.g < 240; }) > 40);
 }
 
@@ -91,7 +91,7 @@ TEST_CASE_FIXTURE(EffectsFixture, "Effects belong to one view") {
     frame.background = {0.3f, 0.3f, 0.3f};
     first.factor = {};
     const std::array effects{render::Effect{first}};
-    this->effects = effects; // of the first
+    view_effects = effects; // of the first
     const auto images = draw(std::array{camera, camera});
     CHECK(center(images[0]).g == 0);
     CHECK(center(images[1]).g > 100);

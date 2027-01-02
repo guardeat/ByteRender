@@ -31,8 +31,8 @@ struct RenderFixture : bytee::tests::DeviceFixture {
     Renderer renderer;
     Assets& assets;
     Frame frame;
-    ParallelFor parallel_for;        // what draw() uses
-    std::span<const Effect> effects; // of the first view draw() draws
+    ParallelFor parallel_for;             // what draw() uses
+    std::span<const Effect> view_effects; // of the first view draw() draws
 
     RenderFixture()
         : renderer(make_renderer(device))
@@ -62,7 +62,7 @@ struct RenderFixture : bytee::tests::DeviceFixture {
                              .target = graph.import_texture(
                                  "target", targets.back(),
                                  {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::CopySrc}),
-                             .effects = views.empty() ? effects : std::span<const Effect>{}});
+                             .effects = views.empty() ? view_effects : std::span<const Effect>{}});
         }
         const core::Result<void> drawn = renderer.draw(graph, frame, views, parallel_for);
         REQUIRE_MESSAGE(drawn.has_value(), error_text(drawn));
