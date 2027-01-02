@@ -44,7 +44,8 @@ struct View {
     Camera camera;
     gpu::graph::TextureRef target;
     // What the caller does with the light before it is tone mapped: fog, color grading, ambient occlusion. One after
-    // the other; each effect belongs to one view. Read during draw() only; without any, nothing is paid for them.
+    // the other. The list is read during draw() only, but the effects must live until the graph has executed. Without
+    // any, nothing is paid for them.
     std::span<const Effect> effects;
 };
 
@@ -67,8 +68,10 @@ public:
     // Adds the passes that draw `frame` to `graph`. Everything is read from `frame` before this returns. The passes
     // live in the renderer: execute the graph before the next draw(). Call it once per frame and pass all its views
     // together. `parallel_for`: the caller's threads, if it has some to spare; pass its job pool as it is. The picture
-    // is the same with any number of them. Errors: InvalidArgument (no views, or too many; an effect returned a texture
-    // of another size, or with several samples), OutOfMemory, DeviceLost, and those of the effects.
+    // is the same with any number of them. Errors: InvalidArgument (no views, more than k_max_views, or more in
+    // the frame than k_max_frame_objects and k_max_frame_static_groups; an effect returned a texture of another size,
+    // or with several samples), OutOfMemory, DeviceLost, and those of the effects. After one, do not execute the graph:
+    // reset it.
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
                                           std::span<const View> views, const ParallelFor& parallel_for = {});
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view,
@@ -86,7 +89,8 @@ private:
 };
 
 // Compiles every shader there will ever be: do it while loading. `device` must outlive the renderer and stay where it
-// is.
+// is. Fails with InvalidArgument (a number outside its range, two surfaces of one name), NotSupported (sample_count),
+// OutOfMemory or DeviceLost.
 [[nodiscard]] core::Result<Renderer> create_renderer(gpu::Device& device, const RendererDesc& desc);
 
 } // namespace bytee::render

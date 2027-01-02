@@ -46,6 +46,14 @@ core::Result<void> validate(const MeshDesc& desc) {
         return core::make_error(core::ErrorCode::InvalidArgument, "mesh '{}': {} tangents for {} vertices",
                                 desc.debug_name, desc.tangents.size(), desc.vertices.size());
     }
+    for (std::size_t i = 0; i < desc.tangents.size(); ++i) {
+        const math::Vec4& tangent = desc.tangents[i];
+        const float length_squared = math::length_squared(math::Vec3{tangent.x, tangent.y, tangent.z});
+        if (!std::isfinite(length_squared + tangent.w) || length_squared == 0.0f) {
+            return core::make_error(core::ErrorCode::InvalidArgument, "mesh '{}': tangent {} has no direction",
+                                    desc.debug_name, i);
+        }
+    }
     if (!desc.skin.empty() && desc.skin.size() != desc.vertices.size()) {
         return core::make_error(core::ErrorCode::InvalidArgument, "mesh '{}': {} skin vertices for {} vertices",
                                 desc.debug_name, desc.skin.size(), desc.vertices.size());
@@ -136,13 +144,11 @@ std::vector<math::Vec4> compute_tangents(const MeshDesc& desc) {
 
 Sphere bounding_sphere(std::span<const math::Vec3> points) noexcept {
     BYTEE_ASSERT(!points.empty(), "bounding_sphere: no points");
-    math::Vec3 low = points.front();
-    math::Vec3 high = points.front();
+    Box box{.low = points.front(), .high = points.front()};
     for (const math::Vec3 point : points) {
-        low = math::min(low, point);
-        high = math::max(high, point);
+        box = including(box, point);
     }
-    const math::Vec3 center = (low + high) * 0.5f;
+    const math::Vec3 center = (box.low + box.high) * 0.5f;
     float radius_squared = 0.0f;
     for (const math::Vec3 point : points) {
         radius_squared = math::max(radius_squared, math::distance_squared(center, point));

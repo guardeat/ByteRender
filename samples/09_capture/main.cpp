@@ -42,7 +42,7 @@ core::Result<void> capture_small_scene(render::Assets& assets, const std::filesy
     }
     BYTEE_TRY(std::move(loader).result());
     const std::array views{render::CaptureView{.camera = render::camera_looking_at({2.0f, 3.0f, 5.0f}, {}),
-                                               .picture = {.width = 1280, .height = 720}}};
+                                               .picture_size = {.width = 1280, .height = 720}}};
     return render::save_capture(file, assets, frame, views);
 }
 

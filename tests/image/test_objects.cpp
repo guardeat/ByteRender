@@ -4,9 +4,16 @@
 
 #include <bytee/render/color.hpp>
 
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace gpu = bytee::gpu;
 namespace math = bytee::math;
 namespace render = bytee::render;
 using bytee::render::tests::center;
+using bytee::render::tests::is_near;
 using bytee::render::tests::RenderFixture;
 using bytee::render::tests::Rgba8;
 using bytee::render::tests::Rgba8Image;
@@ -83,6 +90,38 @@ TEST_CASE_FIXTURE(ObjectsFixture, "Transforms rotate and scale") {
     CHECK(image.at(32, 20) == k_background);
 }
 
+TEST_CASE_FIXTURE(ObjectsFixture, "Light falls on stretched, mirrored and flattened objects as on such meshes") {
+    const auto seen = [this](const render::Object& object) {
+        frame.clear();
+        frame.sun = render::Sun{.direction = {-1.0f, -0.6f, -0.3f}, .shadow_distance = 0.0f};
+        frame.add(object);
+        return draw(render::camera_looking_at({0.3f, 2.0f, 2.0f}, {}));
+    };
+    const render::MeshData ball = render::make_sphere(1.0f, 32, 64);
+    const render::MeshId sphere = must(assets.add_mesh(ball));
+    SUBCASE("stretched") {
+        render::MeshData flatter = ball;
+        for (render::Vertex& vertex : flatter.vertices) {
+            vertex.position.y *= 0.3f;
+            vertex.normal = math::normalize(vertex.normal * math::Vec3{1.0f, 1.0f / 0.3f, 1.0f});
+        }
+        const Rgba8Image expected = seen({.mesh = must(assets.add_mesh(flatter))});
+        for (const float x : {1.0f, -1.0f}) {
+            const Rgba8Image image = seen({.mesh = sphere, .transform = {.scale = {x, 0.3f, 1.0f}}});
+            for (const std::uint32_t place : {20u, 32u, 44u}) {
+                CHECK(expected.at(place, 32).g > 20);
+                CHECK(is_near(image.at(place, 32), expected.at(place, 32), 3));
+            }
+        }
+    }
+    SUBCASE("flattened") {
+        const Rgba8 plane = center(seen({.mesh = must(assets.add_mesh(render::make_plane({1.0f, 1.0f})))}));
+        const Rgba8 disk = center(seen({.mesh = sphere, .transform = {.scale = {1.0f, 0.0f, 1.0f}}}));
+        CHECK(plane.g > 100);
+        CHECK(is_near(disk, plane, 3));
+    }
+}
+
 TEST_CASE_FIXTURE(ObjectsFixture, "Several cameras see one frame") {
     frame.add({.mesh = box, .tint = k_red_tint});
     const std::array cameras{camera, render::Camera{.position = {0.0f, 0.0f, 4.0f},
@@ -108,13 +147,37 @@ TEST_CASE_FIXTURE(ObjectsFixture, "A removed mesh is not drawn, nor is what take
 
 TEST_CASE_FIXTURE(ObjectsFixture, "Memory of removed meshes comes back only when no draw can use it") {
     frame.add({.mesh = box, .tint = k_red_tint});
-    for (int i = 0; i < 8; ++i) { // each new box may take the place of an older one, never of the one just drawn
-        CHECK(is_red(center(draw(camera))));
+    for (int i = 0; i < 8; ++i) { // what is new may take the place of an older mesh, never of the one just drawn
+        const bool was_middle = i % 2 == 0;
+        const Rgba8Image image = draw(camera);
+        CHECK(is_red(image.at(was_middle ? 32 : 14, 32)));
+        CHECK(image.at(was_middle ? 14 : 32, 32) == k_background);
         assets.remove(box);
-        box = must(assets.add_mesh(render::make_box({0.5f, 0.5f, 0.5f})));
+        render::MeshData next = render::make_box({0.5f, 0.5f, 0.5f});
+        for (render::Vertex& vertex : next.vertices) {
+            vertex.position.x -= was_middle ? 1.2f : 0.0f;
+        }
+        box = must(assets.add_mesh(next));
         frame.clear();
         light();
         frame.add({.mesh = box, .tint = k_red_tint});
+    }
+}
+
+TEST_CASE_FIXTURE(ObjectsFixture, "Pictures look the same in targets that do not encode sRGB by themselves") {
+    const auto picture = [this](gpu::Format format) {
+        renderer = make_renderer(device, 4, {}, format);
+        target_format = format;
+        frame.clear();
+        light();
+        frame.add({.mesh = must(assets.add_mesh(render::make_sphere(0.8f))), .tint = k_red_tint});
+        frame.add_line({-2.0f, 1.0f, 0.0f}, {2.0f, 1.0f, 0.0f}, {0.1f, 0.5f, 0.2f, 1.0f});
+        return draw(camera);
+    };
+    const Rgba8Image encoded = picture(gpu::Format::RGBA8Srgb);
+    const Rgba8Image plain = picture(gpu::Format::RGBA8Unorm);
+    for (std::size_t i = 0; i < encoded.pixels.size(); ++i) {
+        REQUIRE(is_near(plain.pixels[i], encoded.pixels[i], 1));
     }
 }
 

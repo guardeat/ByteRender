@@ -6,11 +6,8 @@
 
 namespace bytee::render::detail {
 
-void SceneItems::begin_frame(std::size_t object_count) {
+void SceneItems::begin_frame() {
     item_count_ = 0;
-    if (items_.size() < object_count) {
-        items_.resize(object_count);
-    }
     batches_.clear();
     ++frame_;
 }

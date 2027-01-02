@@ -5,6 +5,7 @@
 
 #include <bytee/render/parallel_for.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <type_traits>

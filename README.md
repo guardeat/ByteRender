@@ -16,18 +16,20 @@ frame.clear();
 frame.sun = render::Sun{};
 frame.sky = render::Sky{};
 frame.add({.mesh = box, .material = gold});
-renderer->draw(graph, frame, {.camera = render::camera_looking_at({0, 2, 5}, {0, 0, 0}), .target = target});
+const core::Result<void> drawn =
+    renderer->draw(graph, frame, {.camera = render::camera_looking_at({0, 2, 5}, {0, 0, 0}), .target = target});
 ```
 
 - **A frame is plain data**: fill it on one thread, draw it on another, copy it, save it to a file and look at it later.
 - **Good looks by default**: metallic-roughness materials, sun with shadows, a sky that lights the world, thousands of
   point and spot lights, masked and transparent surfaces, anti-aliasing, bloom, tone mapping.
 - **Fast**: objects of one mesh are one draw command, by themselves; 100,000 moving objects cost about 1.2 ms on one
-  thread and half that on four, [measured](docs/architecture.md#6-drawing-much-with-little). Nothing is compiled while the game runs.
+  thread and half that on four, [measured](docs/architecture.md#6-drawing-much-with-little). Nothing is compiled while
+  the game runs.
 - **It can say why something is not on screen**: `render::explain(...)`.
-- **Open where games differ**: your own effects between the scene and tone mapping, as ordinary passes; your
-  own surfaces, a small GLSL function for what a material looks like, lit and shadowed like all others,
-  and for how its vertices move: shields, lava, waves, flags, grass.
+- **Open where games differ**: your own effects between the scene and tone mapping, as ordinary passes; your own
+  surfaces, a small GLSL function for what a material looks like, lit and shadowed like all others, and for how its
+  vertices move: shields, lava, waves, flags, grass.
 - glTF models in one call (`bytee::render_gltf`), skinned characters, objects that never move, debug lines.
 
 All steps of the roadmap are done. The API may still change.
@@ -51,7 +53,7 @@ build/debug/bin/01_shapes                                                       
 build/debug/bin/01_shapes --screenshot shapes.ppm                               # without a window
 ```
 
-Benchmarks: `build/release/bin/bytee_render_benchmarks [--threads N]`.
+Benchmarks: `build/release/bin/bytee_render_benchmarks [--threads N] [--quick]`.
 
 ## License
 

@@ -152,6 +152,38 @@ TEST_CASE_FIXTURE(MaterialsFixture, "A normal map turns the surface towards the 
     CHECK(brightness(up, from_below) < 40);
 }
 
+TEST_CASE_FIXTURE(MaterialsFixture, "A mirrored normal map leans the other way") {
+    const auto brightness = [this](float mirror, Rgba8 normal, math::Vec3 light_direction) {
+        const render::TextureId normals = add_texture(1, 1, {normal}, render::TextureContent::Data);
+        frame.clear();
+        frame.background = k_black;
+        frame.sun = render::Sun{.direction = light_direction};
+        frame.add({.mesh = wall,
+                   .material = must(assets.add_material({.roughness = 1.0f, .normal_texture = normals})),
+                   .transform = {.scale = {mirror, 1.0f, 1.0f}}});
+        return center(draw(camera)).r;
+    };
+    constexpr Rgba8 k_right{218, 128, 218, 255};
+    constexpr Rgba8 k_up{128, 218, 218, 255};
+    CHECK(brightness(1.0f, k_right, {-1.0f, 0.0f, -1.0f}) > 230);
+    CHECK(brightness(-1.0f, k_right, {1.0f, 0.0f, -1.0f}) > 230);
+    CHECK(brightness(-1.0f, k_right, {-1.0f, 0.0f, -1.0f}) < 40);
+    CHECK(brightness(-1.0f, k_up, {0.0f, -1.0f, -1.0f}) > 230);
+    CHECK(brightness(-1.0f, k_up, {0.0f, 1.0f, -1.0f}) < 40);
+}
+
+TEST_CASE_FIXTURE(MaterialsFixture, "Tangents along the normal do no harm without a normal map") {
+    frame.sun = render::Sun{.direction = {0.0f, 0.0f, -1.0f}};
+    const Rgba8 expected = center(draw_wall({}));
+    render::MeshData odd = render::make_box({4.0f, 4.0f, 0.5f});
+    for (const render::Vertex& vertex : odd.vertices) {
+        odd.tangents.push_back(math::extend(vertex.normal, 1.0f));
+    }
+    wall = must(assets.add_mesh(odd));
+    CHECK(expected.g > 150);
+    CHECK(is_near(center(draw_wall({})), expected, 1));
+}
+
 TEST_CASE_FIXTURE(MaterialsFixture, "Materials can be changed, and lose a removed texture") {
     frame.background = k_white * 0.5f;
     const render::TextureId green = add_texture(1, 1, {Rgba8{0, 255, 0, 255}});

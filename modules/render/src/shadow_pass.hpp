@@ -13,9 +13,12 @@ inline constexpr gpu::Format k_shadow_format = gpu::Format::D32Float;
 
 // Draws one cascade's casters as the sun sees them, into its layer of the shadow map.
 class ShadowPass {
+private:
+    gpu::graph::TextureRef map_;
+
 public:
     // Set for every draw.
-    gpu::graph::TextureRef map; // none: this pass creates it
+    std::optional<gpu::graph::TextureRef> shared_map; // of an earlier pass; none: this one creates it
     std::uint32_t cascade = 0;
     std::uint32_t resolution = 0;
     MeshCommands casters;
@@ -23,6 +26,8 @@ public:
 
     void setup(gpu::graph::PassBuilder& builder);
     void execute(gpu::graph::PassContext& context);
+
+    [[nodiscard]] gpu::graph::TextureRef map() const noexcept { return map_; } // valid once the pass is in the graph
 };
 
 } // namespace bytee::render::detail

@@ -122,12 +122,17 @@ TEST_CASE_FIXTURE(SkyFixture, "A texture is seen the right way around and lights
 
 TEST_CASE_FIXTURE(SkyFixture, "What stands in an even sky disappears in it") {
     const render::MeshId ball = must(assets.add_mesh(render::make_sphere(1.0f, 32, 64)));
-    begin_frame({0.0f, 1.0f, 0.0f});
-    frame.sun.reset();
-    frame.sky->texture = add_two_colored_sky({0.4f, 0.5f, 0.6f}, {0.4f, 0.5f, 0.6f});
-    frame.sky->intensity = 0.5f;
+    const render::SkyTextureId even = add_two_colored_sky({0.4f, 0.5f, 0.6f}, {0.4f, 0.5f, 0.6f});
+    const auto begin = [&] {
+        begin_frame({0.0f, 1.0f, 0.0f});
+        frame.sun.reset();
+        frame.sky = render::Sky{.texture = even, .intensity = 0.5f};
+    };
+    begin();
     const Rgba8 sky = seen_towards(k_ahead);
     for (const float roughness : {0.0f, 0.5f, 1.0f}) { // a white surface returns all light, a mirror too
+        CAPTURE(roughness);
+        begin();
         frame.add({.mesh = ball,
                    .material = must(assets.add_material({.base_color = {1.0f, 1.0f, 1.0f}, .roughness = roughness}))});
         CHECK(is_near(center(draw(render::camera_looking_at({0.0f, 0.0f, 3.0f}, {}))), sky, 3));

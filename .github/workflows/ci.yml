@@ -14,6 +14,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    name: Format
+    steps:
+      - uses: actions/checkout@v5
+      - run: pipx run --spec clang-format==23.1.5 clang-format --dry-run -Werror $(git ls-files '*.cpp' '*.hpp')
+
   # Everything, including the GPU tests: Mesa's lavapipe is a complete Vulkan driver on the CPU.
   linux:
     runs-on: ubuntu-latest

@@ -45,7 +45,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Mat
 
 layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer View {
     mat4 view_projection;
-    Indices visible;             // what this view shows: list (12 bits) and place in it (20 bits)
+    Indices visible;             // references to what this view shows
     InstanceLists instance_lists; // the frame's own, then one per static group
     Materials materials;
     Cascades cascades;
@@ -71,9 +71,11 @@ layout(push_constant, scalar) uniform PushConstants {
     uint shadow_map;
 } pc;
 
+const uint k_instance_index_bits = 20; // of a reference; the others say in which list
+
 Instance visible_instance(uint place) {
     const uint ref = pc.view.visible.at[place];
-    return pc.view.instance_lists.at[ref >> 20].at[ref & 0xFFFFFu];
+    return pc.view.instance_lists.at[ref >> k_instance_index_bits].at[ref & ((1u << k_instance_index_bits) - 1u)];
 }
 
 #endif

@@ -2,9 +2,9 @@
 //
 //     void make_surface(SurfacePoint point, inout Surface surface)
 //
-// which is called for every pixel. `surface` arrives as the material describes it, textures included: change what should
-// be different. Lights, shadows and reflections are then added as for any other material. Nothing needs to be included;
-// the program's own headers can be.
+// which is called for every pixel. `surface` arrives as the material describes it, textures included: change what
+// should be different. Lights, shadows and reflections are then added as for any other material. Nothing needs to be
+// included; the program's own headers can be.
 #ifndef BYTEE_RENDER_SURFACE_GLSL
 #define BYTEE_RENDER_SURFACE_GLSL
 
@@ -17,6 +17,7 @@ struct SurfacePoint {
     vec3 normal;    // the mesh's, of the side that is seen; length 1
     vec4 tangent;   // to where u grows; w: which way the bitangent goes
     vec3 to_camera; // length 1
+    float distance; // from the camera, in world units
     vec2 uv;
     vec4 tint;         // the object's
     float time;        // Frame::time
@@ -40,7 +41,11 @@ vec4 sample_texture(uint texture_index, vec2 uv) {
 
 // `direction`: as in a normal map, x along the tangent, z away from the surface.
 vec3 tangent_to_world(SurfacePoint point, vec3 direction) {
-    const vec3 tangent = normalize(point.tangent.xyz - point.normal * dot(point.normal, point.tangent.xyz));
+    vec3 tangent = point.tangent.xyz - point.normal * dot(point.normal, point.tangent.xyz);
+    if (dot(tangent, tangent) < 1e-12) { // it points along the normal: any direction will do
+        tangent = cross(point.normal, abs(point.normal.x) < 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0));
+    }
+    tangent = normalize(tangent);
     const vec3 bitangent = cross(point.normal, tangent) * point.tangent.w;
     return normalize(tangent * direction.x + bitangent * direction.y + point.normal * direction.z);
 }

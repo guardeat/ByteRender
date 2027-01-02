@@ -6,6 +6,7 @@
 #include <bytee/render/frame.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -17,6 +18,8 @@ inline constexpr std::uint32_t k_light_tiles_x = 16;
 inline constexpr std::uint32_t k_light_tiles_y = 9;
 inline constexpr std::uint32_t k_light_slices = 128;
 inline constexpr std::uint32_t k_slices_per_doubling = 8; // of the distance, beginning at the near plane
+
+inline constexpr std::uint32_t k_tile_word_bits = 32;
 
 struct GpuLight { // shaders/lights.glsl
     math::Vec3 position;
@@ -36,7 +39,7 @@ struct GpuLightGrid { // shaders/lights.glsl
         std::uint16_t first = 0xFFFF; // after `last`: none
         std::uint16_t last = 0;
     };
-    using Tile = std::array<std::uint32_t, k_max_view_lights / 32>;
+    using Tile = std::array<std::uint32_t, k_max_view_lights / k_tile_word_bits>;
 
     std::array<Slice, k_light_slices> slices;
     std::array<Tile, std::size_t{k_light_tiles_x} * k_light_tiles_y> tiles;

@@ -15,15 +15,10 @@ layout(location = 5) flat out uint out_material;
 layout(location = 6) flat out float out_mirrored;
 #endif
 
-// -1: a mirrored instance, which turns its tangent space inside out.
-float mirrored_sign(Instance instance) {
-    return sign(instance.scale.x * instance.scale.y * instance.scale.z);
-}
-
 Vertex placed_vertex(Instance instance, vec3 position, VertexAttributes attributes) {
     Vertex vertex;
     vertex.position = to_world(instance, position);
-    vertex.normal = normalize(normal_to_world(instance, unpack_direction(attributes.normal)));
+    vertex.normal = normal_to_world(instance, unpack_direction(attributes.normal));
     vertex.tangent = vec4(direction_to_world(instance, unpack_direction(attributes.tangent)),
                           unpack_bitangent_sign(attributes.tangent) * mirrored_sign(instance));
     return vertex;

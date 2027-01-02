@@ -21,24 +21,53 @@ endfunction()
 
 # Plain data and functions: no GPU.
 bytee_render_add_test_executable(bytee_render_tests
-    SOURCES test_camera.cpp test_cascades.cpp test_color.cpp test_culling.cpp test_draw_list.cpp test_light_grid.cpp
-            test_mesh.cpp
-            test_range_allocator.cpp test_skinning.cpp test_sky_cube.cpp test_static_group.cpp
+    SOURCES
+        test_camera.cpp
+        test_cascades.cpp
+        test_color.cpp
+        test_culling.cpp
+        test_draw_list.cpp
+        test_light_grid.cpp
+        test_mesh.cpp
+        test_range_allocator.cpp
+        test_retire_queue.cpp
+        test_skinning.cpp
+        test_sky_cube.cpp
+        test_static_group.cpp
     LIBRARIES bytee::render
 )
 target_include_directories(bytee_render_tests PRIVATE "${PROJECT_SOURCE_DIR}/modules/render/src") # its internals
 
+# ByteGPU's test helpers, "support/...". SYSTEM: its warnings are its own.
+add_library(bytee_render_gpu_test_support INTERFACE)
+target_include_directories(bytee_render_gpu_test_support SYSTEM INTERFACE "${bytegpu_dir}/tests")
+
 # What is drawn, without a window. "support/..." are ByteGPU's test helpers: the device fixture, which fails a test on
 # any warning of the validation layer, and image comparison.
 bytee_render_add_test_executable(bytee_render_image_tests
-    SOURCES image/test_alpha.cpp image/test_antialiasing.cpp image/test_bloom.cpp image/test_capture.cpp
-            image/test_color_output.cpp image/test_effects.cpp image/test_explain.cpp image/test_lights.cpp image/test_lines.cpp
-            image/test_materials.cpp image/test_moving_vertices.cpp image/test_objects.cpp image/test_shadows.cpp image/test_skinning.cpp
-            image/test_sky.cpp image/test_static_groups.cpp image/test_surfaces.cpp image/test_threads.cpp
+    SOURCES
+        image/test_alpha.cpp
+        image/test_antialiasing.cpp
+        image/test_bloom.cpp
+        image/test_capture.cpp
+        image/test_color_output.cpp
+        image/test_effects.cpp
+        image/test_explain.cpp
+        image/test_lights.cpp
+        image/test_lines.cpp
+        image/test_materials.cpp
+        image/test_moving_vertices.cpp
+        image/test_objects.cpp
+        image/test_shadows.cpp
+        image/test_skinning.cpp
+        image/test_sky.cpp
+        image/test_static_groups.cpp
+        image/test_surfaces.cpp
+        image/test_threads.cpp
     LIBRARIES bytee::render
     LABELS gpu
 )
-target_include_directories(bytee_render_image_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
+target_link_libraries(bytee_render_image_tests PRIVATE bytee_render_gpu_test_support)
 target_include_directories(bytee_render_image_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::tests::shaders
     SOURCES shaders/filter.frag shaders/fullscreen.vert shaders/solid.frag
@@ -60,7 +89,7 @@ if(TARGET bytee::render_gltf)
     target_include_directories(bytee_render_gltf_tests PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/image" "${PROJECT_SOURCE_DIR}/modules/gltf/src"
     )
-    target_include_directories(bytee_render_gltf_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
+    target_link_libraries(bytee_render_gltf_tests PRIVATE bytee_render_gpu_test_support)
 endif()
 
 # Zero-allocation tests replace the global operator new (allocation/counting_allocator.cpp), so they are a program of
@@ -72,7 +101,7 @@ bytee_render_add_test_executable(bytee_render_allocation_tests
 )
 target_sources(bytee_render_allocation_tests PRIVATE allocation/counting_allocator.cpp)
 target_include_directories(bytee_render_allocation_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
-target_include_directories(bytee_render_allocation_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
+target_link_libraries(bytee_render_allocation_tests PRIVATE bytee_render_gpu_test_support)
 
 # The benchmark runs as a test in quick mode: judged by its exit code only.
 if(TARGET bytee_render_benchmarks)

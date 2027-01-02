@@ -2,62 +2,23 @@
 
 #include "keep.hpp"
 #include "mesh_data.hpp"
+#include "table_is_full.hpp"
 #include "texture_upload.hpp"
 
-#include <array>
-#include <span>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 namespace bytee::render::detail {
 
-namespace {
-
-core::Result<void> upload(gpu::Device& device, const GeometryStore::Page& page, const GeometryRange& range,
-                          const PackedMesh& mesh) {
-    BYTEE_TRY(device.upload(page.positions, std::uint64_t{range.vertices.first} * sizeof(math::Vec3),
-                            std::as_bytes(std::span{mesh.vertices.positions})));
-    BYTEE_TRY(device.upload(page.attributes, std::uint64_t{range.vertices.first} * sizeof(GpuVertexAttributes),
-                            std::as_bytes(std::span{mesh.vertices.attributes})));
-    BYTEE_TRY(device.upload(page.indices, std::uint64_t{range.indices.first} * sizeof(std::uint32_t),
-                            std::as_bytes(std::span{mesh.indices})));
-    return {};
-}
-
-core::Result<gpu::Texture> create_pixel(gpu::Device& device, const std::array<std::uint8_t, 4>& rgba,
-                                        std::string_view name) {
-    return upload_texture(device, {.width = 1,
-                                   .height = 1,
-                                   .pixels = std::as_bytes(std::span{rgba}),
-                                   .content = TextureContent::Data,
-                                   .debug_name = name});
-}
-
-core::Result<MeshSkin> create_skin(gpu::Device& device, const PackedSkin& skin) {
-    core::Result<gpu::Buffer> buffer = device.create_buffer(
-        {.size = skin.vertices.size() * sizeof(GpuSkinVertex),
-         .usage = gpu::BufferUsage::Storage | gpu::BufferUsage::CopyDst | gpu::BufferUsage::CopySrc,
-         .debug_name = "mesh skin"});
-    if (!buffer) {
-        return std::move(buffer).error();
-    }
-    BYTEE_TRY(device.upload(*buffer, 0, std::as_bytes(std::span{skin.vertices})));
-    const std::uint64_t address = device.info(*buffer).device_address;
-    return MeshSkin{.vertices = std::move(*buffer), .address = address, .joint_bounds = skin.joint_bounds};
-}
-
-} // namespace
-
 AssetStore::AssetStore(gpu::Device& device, DefaultTextures default_textures, const AssetLimits& limits,
                        std::vector<KnownSurface> surfaces, std::uint32_t frames_in_flight)
     : device_(device)
     , frames_in_flight_(frames_in_flight)
-    , default_textures_(std::move(default_textures))
     , meshes_(limits.meshes)
     , textures_(limits.textures)
     , sky_textures_(limits.sky_textures)
-    , materials_(limits.materials, std::move(surfaces), default_textures_)
+    , materials_(limits.materials, std::move(surfaces), std::move(default_textures))
     , static_groups_(limits.static_groups) {}
 
 core::Result<MeshId> AssetStore::add_mesh(const MeshDesc& desc) {
@@ -75,8 +36,7 @@ core::Result<MeshId> AssetStore::add_mesh(const PackedMesh& mesh, std::string_vi
     const MeshId id = meshes_.insert(std::move(*uploaded));
     if (!id.is_valid()) {
         geometry_.free(range);
-        return core::make_error(core::ErrorCode::LimitExceeded, "mesh '{}': there are already {} meshes", name,
-                                meshes_.capacity());
+        return table_is_full("mesh", name, meshes_.capacity());
     }
     return id;
 }
@@ -85,8 +45,7 @@ core::Result<MeshId> AssetStore::reserve_mesh() {
     const std::scoped_lock lock{mutex_};
     const MeshId id = meshes_.insert(std::nullopt);
     if (!id.is_valid()) {
-        return core::make_error(core::ErrorCode::LimitExceeded, "reserve_mesh: there are already {} meshes",
-                                meshes_.capacity());
+        return table_is_full("reserved mesh", "", meshes_.capacity());
     }
     return id;
 }
@@ -112,7 +71,7 @@ core::Result<void> AssetStore::fill(MeshId id, const MeshDesc& desc) {
 core::Result<Mesh> AssetStore::upload_mesh(const PackedMesh& mesh) {
     Mesh uploaded{.bounds = mesh.bounds};
     if (mesh.skin) {
-        BYTEE_TRY(keep(uploaded.skin.emplace(), create_skin(device_, *mesh.skin)));
+        BYTEE_TRY(keep(uploaded.skin.emplace(), upload_skin(device_, *mesh.skin)));
     }
     BYTEE_TRY(keep(uploaded.geometry, allocate_geometry(static_cast<std::uint32_t>(mesh.vertices.positions.size()),
                                                         static_cast<std::uint32_t>(mesh.indices.size()))));
@@ -122,7 +81,7 @@ core::Result<Mesh> AssetStore::upload_mesh(const PackedMesh& mesh) {
         const std::scoped_lock lock{mutex_};
         page = &geometry_.page(uploaded.geometry.page);
     }
-    if (core::Result<void> done = upload(device_, *page, uploaded.geometry, mesh); !done) {
+    if (core::Result<void> done = upload_geometry(device_, *page, uploaded.geometry, mesh); !done) {
         free_geometry(uploaded.geometry);
         return std::move(done).error();
     }
@@ -137,18 +96,16 @@ core::Result<TextureId> AssetStore::add_texture(const TextureDesc& desc) {
     const std::scoped_lock lock{mutex_};
     const TextureId id = textures_.insert(std::move(*texture));
     if (!id.is_valid()) {
-        return core::make_error(core::ErrorCode::LimitExceeded, "texture '{}': there are already {} textures",
-                                desc.debug_name, textures_.capacity());
+        return table_is_full("texture", desc.debug_name, textures_.capacity());
     }
     return id;
 }
 
 core::Result<TextureId> AssetStore::reserve_texture() {
     const std::scoped_lock lock{mutex_};
-    const TextureId id = textures_.insert();
+    const TextureId id = textures_.insert(std::nullopt);
     if (!id.is_valid()) {
-        return core::make_error(core::ErrorCode::LimitExceeded, "reserve_texture: there are already {} textures",
-                                textures_.capacity());
+        return table_is_full("reserved texture", "", textures_.capacity());
     }
     return id;
 }
@@ -159,16 +116,16 @@ core::Result<void> AssetStore::fill(TextureId id, const TextureDesc& desc) {
         return std::move(texture).error();
     }
     const std::scoped_lock lock{mutex_};
-    gpu::Texture* place = textures_.try_get(id);
+    std::optional<gpu::Texture>* place = textures_.try_get(id);
     if (place == nullptr) {
         return {}; // removed in the meantime
     }
-    if (place->handle().is_valid()) {
+    if (*place) {
         return core::make_error(core::ErrorCode::InvalidArgument, "fill: texture '{}' is there already",
                                 desc.debug_name);
     }
     *place = std::move(*texture);
-    materials_.update_texture(id, textures_, default_textures_);
+    materials_.update_texture(id, textures_);
     return {};
 }
 
@@ -185,8 +142,7 @@ core::Result<SkyTextureId> AssetStore::add_sky_texture(const SkyCube& cube, std:
     const std::scoped_lock lock{mutex_};
     const SkyTextureId id = sky_textures_.insert(std::move(*texture));
     if (!id.is_valid()) {
-        return core::make_error(core::ErrorCode::LimitExceeded, "sky texture '{}': there are already {} sky textures",
-                                name, sky_textures_.capacity());
+        return table_is_full("sky texture", name, sky_textures_.capacity());
     }
     return id;
 }
@@ -195,10 +151,9 @@ core::Result<MaterialId> AssetStore::add_material(const MaterialDesc& desc) {
     BYTEE_TRY(validate(desc));
     const std::scoped_lock lock{mutex_};
     BYTEE_TRY(check_references(desc));
-    const MaterialId id = materials_.add(desc, textures_, default_textures_);
+    const MaterialId id = materials_.add(desc, textures_);
     if (!id.is_valid()) {
-        return core::make_error(core::ErrorCode::LimitExceeded, "material '{}': there are already {} materials",
-                                desc.debug_name, materials_.capacity());
+        return table_is_full("material", desc.debug_name, materials_.capacity());
     }
     return id;
 }
@@ -207,7 +162,7 @@ core::Result<void> AssetStore::set_material(MaterialId material, const MaterialD
     BYTEE_TRY(validate(desc));
     const std::scoped_lock lock{mutex_};
     BYTEE_TRY(check_references(desc));
-    materials_.set(material, desc, textures_, default_textures_);
+    materials_.set(material, desc, textures_);
     return {};
 }
 
@@ -228,10 +183,12 @@ void AssetStore::remove(MeshId mesh) {
 
 void AssetStore::remove(TextureId texture) {
     const std::scoped_lock lock{mutex_};
-    if (gpu::Texture* found = textures_.try_get(texture)) {
-        retired_textures_.push(std::move(*found), draw_count_);
+    if (std::optional<gpu::Texture>* found = textures_.try_get(texture)) {
+        if (*found) {
+            retired_textures_.push(std::move(**found), draw_count_);
+        }
         textures_.remove(texture);
-        materials_.forget_texture(texture, textures_, default_textures_);
+        materials_.forget_texture(texture, textures_);
     }
 }
 
@@ -266,14 +223,30 @@ void AssetStore::begin_draw() {
     retired_textures_.release(finished_draw, [](gpu::Texture& texture) { texture.reset(); });
 }
 
+void AssetStore::cancel_draw() {
+    const std::scoped_lock lock{mutex_};
+    --draw_count_;
+}
+
 const Mesh* AssetStore::find_mesh(MeshId id) const noexcept {
     const std::optional<Mesh>* found = meshes_.try_get(id);
     return found != nullptr && *found ? &**found : nullptr;
 }
 
 core::Result<GeometryRange> AssetStore::allocate_geometry(std::uint32_t vertices, std::uint32_t indices) {
+    {
+        const std::scoped_lock lock{mutex_};
+        if (const std::optional<GeometryRange> range = geometry_.allocate(vertices, indices)) {
+            return *range;
+        }
+    }
+    core::Result<GeometryStore::Page> page =
+        create_page(device_, vertices, indices); // takes its time: without the lock
+    if (!page) {
+        return std::move(page).error();
+    }
     const std::scoped_lock lock{mutex_};
-    return geometry_.allocate(device_, vertices, indices);
+    return geometry_.allocate_in_new(std::move(*page), vertices, indices);
 }
 
 void AssetStore::free_geometry(const GeometryRange& range) {
@@ -283,8 +256,8 @@ void AssetStore::free_geometry(const GeometryRange& range) {
 
 core::Result<void> AssetStore::check_references(const MaterialDesc& desc) const {
     BYTEE_TRY(materials_.check_surface(desc));
-    for (const TextureId texture :
-         {desc.base_color_texture, desc.metallic_roughness_texture, desc.normal_texture, desc.emissive_texture}) {
+    for (const auto member : k_material_textures) {
+        const TextureId texture = desc.*member;
         if (texture.is_valid() && !textures_.contains(texture)) {
             return core::make_error(core::ErrorCode::InvalidArgument, "material '{}': one of its textures was removed",
                                     desc.debug_name);
@@ -296,17 +269,12 @@ core::Result<void> AssetStore::check_references(const MaterialDesc& desc) const 
 core::Result<std::unique_ptr<AssetStore>> create_asset_store(gpu::Device& device, const AssetLimits& limits,
                                                              std::vector<KnownSurface> surfaces,
                                                              std::uint32_t frames_in_flight) {
-    core::Result<gpu::Texture> white = create_pixel(device, {0xFF, 0xFF, 0xFF, 0xFF}, "white");
-    if (!white) {
-        return std::move(white).error();
+    core::Result<DefaultTextures> default_textures = create_default_textures(device);
+    if (!default_textures) {
+        return std::move(default_textures).error();
     }
-    core::Result<gpu::Texture> flat_normal = create_pixel(device, {0x80, 0x80, 0xFF, 0xFF}, "flat normal");
-    if (!flat_normal) {
-        return std::move(flat_normal).error();
-    }
-    return std::make_unique<AssetStore>(
-        device, DefaultTextures{.white = std::move(*white), .flat_normal = std::move(*flat_normal)}, limits,
-        std::move(surfaces), frames_in_flight);
+    return std::make_unique<AssetStore>(device, std::move(*default_textures), limits, std::move(surfaces),
+                                        frames_in_flight);
 }
 
 } // namespace bytee::render::detail

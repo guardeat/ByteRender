@@ -17,7 +17,7 @@ struct ViewReport {
 
 enum class ProblemKind : std::uint8_t {
     UnknownMesh,        // no mesh, or a removed one: the object is not drawn
-    UnknownMaterial,    // a removed material: the object is plain grey
+    UnknownMaterial,    // a removed material: the object is plain grey. Not noticed in static groups
     UnknownStaticGroup, // a removed group: nothing of it is drawn
     UnknownSkyTexture,  // a removed texture: the sky is computed
     InvalidTransform,   // not a number, or infinite, also of a joint: the object is not drawn

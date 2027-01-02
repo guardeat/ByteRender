@@ -14,19 +14,22 @@ namespace bytee::render {
 
 // Of SceneImage::light: what an effect's pipeline draws into, unless it has reasons for another.
 inline constexpr gpu::Format k_light_format = gpu::Format::RGBA16Float;
+inline constexpr gpu::Format k_distance_format = gpu::Format::R32Float; // of SceneImage::distance
+inline constexpr float k_nothing_distance = 1e10f;                      // what it is where nothing is
 
 // The scene as it was drawn, before exposure and tone mapping. Both textures have one sample per pixel.
 struct SceneImage {
     gpu::graph::TextureRef light; // linear colors without an upper end; alpha means nothing
-    // R32Float: how far what is seen is along the line of sight, in world units; 1e10 where nothing is. Transparent
-    // objects do not count. camera_rays() leads from it to places in the world.
+    // How far what is seen is along the line of sight, in world units. Transparent objects do not count. camera_rays()
+    // leads from it to places in the world.
     gpu::graph::TextureRef distance;
     core::Extent2D extent;
     Camera camera;
 };
 
 // `effect.add_passes(graph, scene)` adds passes that read the scene and returns the texture with the light it has
-// become: as large, with one sample per pixel. The passes live in the effect until the graph has executed.
+// become: as large, with one sample per pixel. The passes live in the effect until the graph has executed, so each
+// view needs effects of its own.
 template <class Effect_>
 concept SceneEffect = requires(Effect_& effect, gpu::graph::RenderGraph& graph, const SceneImage& scene) {
     { effect.add_passes(graph, scene) } -> std::convertible_to<core::Result<gpu::graph::TextureRef>>;

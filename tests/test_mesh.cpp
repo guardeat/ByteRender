@@ -30,7 +30,7 @@ void check_winding(const render::MeshData& mesh) {
     }
 }
 
-math::Vec3 unpack_normal(std::uint32_t packed) { // as shaders/scene.glsl does
+math::Vec3 unpack_normal(std::uint32_t packed) { // as shaders/packing.glsl does
     const auto part = [](std::uint32_t bits) {
         return static_cast<float>(static_cast<std::int16_t>(bits & 0xFFFFu)) / 32767.0f;
     };
@@ -138,6 +138,10 @@ TEST_CASE("Meshes that make no sense are refused") {
     }
     SUBCASE("too few tangents") {
         mesh.tangents.resize(1);
+    }
+    SUBCASE("a tangent without a direction") {
+        mesh.tangents.assign(4, {1.0f, 0.0f, 0.0f, 1.0f});
+        mesh.tangents[2] = {0.0f, 0.0f, 0.0f, 1.0f};
     }
     SUBCASE("too few skin vertices") {
         mesh.skin.resize(1);

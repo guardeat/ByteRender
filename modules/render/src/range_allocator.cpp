@@ -3,6 +3,7 @@
 #include <bytee/core/assert.hpp>
 
 #include <algorithm>
+#include <iterator>
 
 namespace bytee::render::detail {
 
@@ -30,6 +31,8 @@ std::optional<Range> RangeAllocator::allocate(std::uint32_t count) {
 void RangeAllocator::free(Range range) {
     auto next = std::ranges::lower_bound(gaps_, range.first, {}, &Range::first);
     BYTEE_ASSERT(next == gaps_.end() || range.first + range.count <= next->first, "RangeAllocator: freed twice");
+    BYTEE_ASSERT(next == gaps_.begin() || std::prev(next)->first + std::prev(next)->count <= range.first,
+                 "RangeAllocator: freed twice");
     const bool touches_next = next != gaps_.end() && range.first + range.count == next->first;
     const bool touches_previous =
         next != gaps_.begin() && std::prev(next)->first + std::prev(next)->count == range.first;

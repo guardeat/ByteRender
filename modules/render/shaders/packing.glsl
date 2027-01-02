@@ -1,11 +1,16 @@
 // Directions in 32 bits, as src/gpu_types.cpp packs them: the sphere folded onto a square. In tangents the lowest bit
 // of the upper half is set if the bitangent is turned around.
 
+// The lower half of the sphere goes to the corners of the square, and back.
+vec2 fold(vec2 xy) {
+    return (1.0 - abs(xy.yx)) * mix(vec2(-1.0), vec2(1.0), greaterThanEqual(xy, vec2(0.0)));
+}
+
 vec3 unpack_direction(uint packed) {
     const vec2 folded = unpackSnorm2x16(packed);
     vec3 direction = vec3(folded, 1.0 - abs(folded.x) - abs(folded.y));
     if (direction.z < 0.0) {
-        direction.xy = (1.0 - abs(direction.yx)) * mix(vec2(-1.0), vec2(1.0), greaterThanEqual(direction.xy, vec2(0.0)));
+        direction.xy = fold(direction.xy);
     }
     return normalize(direction);
 }
@@ -13,7 +18,7 @@ vec3 unpack_direction(uint packed) {
 uint pack_direction(vec3 direction) {
     direction /= abs(direction.x) + abs(direction.y) + abs(direction.z);
     if (direction.z < 0.0) {
-        direction.xy = (1.0 - abs(direction.yx)) * mix(vec2(-1.0), vec2(1.0), greaterThanEqual(direction.xy, vec2(0.0)));
+        direction.xy = fold(direction.xy);
     }
     return packSnorm2x16(direction.xy);
 }

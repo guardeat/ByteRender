@@ -9,6 +9,8 @@ namespace bytee::render::detail {
 
 namespace {
 
+constexpr float k_sharpest_edge = 1.0e-4f; // of a cone, in cosines: not 0, which would divide by it
+
 struct TileRange {
     std::uint32_t first = 0;
     std::uint32_t last = 0;
@@ -21,7 +23,7 @@ GpuLight to_gpu(const PointLight& light) noexcept {
 GpuLight to_gpu(const SpotLight& light) noexcept {
     const float outer = std::cos(light.outer_angle);
     const float inner = std::cos(math::min(light.inner_angle, light.outer_angle));
-    const float scale = 1.0f / math::max(inner - outer, 1.0e-4f);
+    const float scale = 1.0f / math::max(inner - outer, k_sharpest_edge);
     return {.position = light.position,
             .range = light.range,
             .color = light.color * light.intensity,
@@ -39,17 +41,17 @@ TileRange covered_tiles(float across, float depth, float radius, float tangent, 
     }
     const float angle = std::atan2(across, depth);
     const float spread = std::asin(radius / distance);
-    const auto tile = [&](float sight, std::uint32_t beyond_left, std::uint32_t beyond_right) {
+    const auto tile_at = [&](float sight) {
         if (sight <= -math::k_half_pi) {
-            return beyond_left;
+            return 0u;
         }
         if (sight >= math::k_half_pi) {
-            return beyond_right;
+            return count - 1;
         }
         const float place = (std::tan(sight) / tangent * 0.5f + 0.5f) * static_cast<float>(count);
         return static_cast<std::uint32_t>(math::clamp(place, 0.0f, static_cast<float>(count - 1)));
     };
-    return {.first = tile(angle - spread, 0, count - 1), .last = tile(angle + spread, 0, count - 1)};
+    return {.first = tile_at(angle - spread), .last = tile_at(angle + spread)};
 }
 
 } // namespace
@@ -110,7 +112,8 @@ void LightGrid::mark(std::uint32_t index, const CullVolume& view) {
                                          view.top_and_bottom.slope / view.top_and_bottom.scale, k_light_tiles_y);
     for (std::uint32_t y = rows.first; y <= rows.last; ++y) {
         for (std::uint32_t x = columns.first; x <= columns.last; ++x) {
-            grid_.tiles[std::size_t{y} * k_light_tiles_x + x][index / 32] |= 1u << (index % 32);
+            grid_.tiles[std::size_t{y} * k_light_tiles_x + x][index / k_tile_word_bits] |=
+                1u << (index % k_tile_word_bits);
         }
     }
 }

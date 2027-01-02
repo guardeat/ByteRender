@@ -43,20 +43,34 @@ TEST_CASE("Bounds hold every vertex in any pose") {
     }
     const detail::JointBounds bounds = detail::compute_joint_bounds(mesh);
     REQUIRE(bounds.size() <= k_joints);
+    const auto random_transform = [&] {
+        const math::Vec3 axis = math::normalize(math::Vec3{number(engine), number(engine), 1.1f});
+        return math::to_mat4(
+            math::Transform{.translation = math::Vec3{number(engine), number(engine), number(engine)} * 2.0f,
+                            .rotation = math::from_axis_angle(axis, 3.0f * number(engine)),
+                            .scale = {1.5f + number(engine), 1.0f, 1.0f}});
+    };
     for (int pose = 0; pose < 200; ++pose) {
         std::vector<math::Mat4> joints;
         for (int joint = 0; joint < k_joints; ++joint) {
-            const math::Vec3 axis = math::normalize(math::Vec3{number(engine), number(engine), 1.1f});
-            joints.push_back(math::to_mat4(
-                math::Transform{.translation = math::Vec3{number(engine), number(engine), number(engine)} * 4.0f,
-                                .rotation = math::from_axis_angle(axis, 3.0f * number(engine)),
-                                .scale = {1.5f + number(engine), 1.0f, 1.0f}}));
+            joints.push_back(random_transform() * random_transform()); // two: together they also shear
         }
         const render::Sphere sphere = detail::posed_bounds(bounds, joints);
         for (std::size_t i = 0; i < mesh.vertices.size(); ++i) {
             const math::Vec3 position = skin(mesh.skin[i], mesh.vertices[i].position, joints);
             REQUIRE(math::distance(position, sphere.center) <= sphere.radius * 1.0001f + 1e-4f);
         }
+    }
+}
+
+TEST_CASE("Bounds hold what a joint shears") {
+    render::MeshData mesh = render::make_sphere(1.0f, 32, 64);
+    mesh.skin.assign(mesh.vertices.size(), {.weights = {1.0f, 0.0f, 0.0f, 0.0f}});
+    math::Mat4 shear;
+    shear.columns[1].x = 1.0f; // right grows with up: longer along the diagonal than any column
+    const render::Sphere sphere = detail::posed_bounds(detail::compute_joint_bounds(mesh), std::array{shear});
+    for (const render::Vertex& vertex : mesh.vertices) {
+        REQUIRE(math::distance(math::transform_point(shear, vertex.position), sphere.center) <= sphere.radius + 1e-4f);
     }
 }
 

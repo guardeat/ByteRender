@@ -22,7 +22,7 @@ private:
     std::vector<std::uint32_t> visible_instances_;
     std::vector<std::uint32_t> next_place_; // per batch
     std::vector<MeshDraw> draws_;
-    bool shows_transparent_ = true;
+    CullVolume volume_; // of the last cull()
     std::uint32_t visible_count_ = 0;
     std::uint32_t solid_draw_count_ = 0;
     std::uint32_t instance_count_ = 0;
@@ -39,8 +39,8 @@ public:
 
     // Gives what is left a place among the instances: for one list after the other.
     void place(SceneItems& scene, InstanceList& instances) const;
-    // Sorts it by batch (counting, so linear too). `volume`: as culled.
-    void build(const SceneItems& scene, const CullVolume& volume);
+    // Sorts it by batch (counting, so linear too).
+    void build(const SceneItems& scene);
 
     [[nodiscard]] std::span<const std::uint32_t> visible_instances() const noexcept {
         return std::span{visible_instances_}.first(instance_count_);
@@ -54,7 +54,7 @@ public:
 
 private:
     // Gives each batch its part of visible_instances_, too, and collects what is transparent.
-    void make_solid_draws(const SceneItems& scene, const CullVolume& volume);
+    void make_solid_draws(const SceneItems& scene);
     void make_transparent_draws(const SceneItems& scene);
     void add_draw(const Batch& batch, std::uint32_t instance_count); // of the next instances
 };

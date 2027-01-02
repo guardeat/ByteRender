@@ -55,6 +55,21 @@ TEST_CASE_FIXTURE(BloomFixture, "The glow is round: the same in all directions")
     }
 }
 
+TEST_CASE_FIXTURE(BloomFixture, "A light too bright for its format is white and spoils nothing around it") {
+    frame.background = {0.1f, 0.1f, 0.1f};
+    frame.sun = render::Sun{.direction = {0.0f, -1.0f, 2.0f}, .intensity = 10.0f, .shadow_distance = 0.0f};
+    frame.add({.mesh = must(assets.add_mesh(render::make_plane({1.0f, 1.0f}))),
+               .material = must(assets.add_material({.metallic = 1.0f, .roughness = 0.0f}))});
+    camera = render::camera_looking_at({0.0f, 1.0f, 2.0f}, {}); // where the sun's mirror image is
+    camera.vertical_fov = 0.1f;                                 // and little else
+    for (const float bloom : {0.0f, 0.01f}) {
+        camera.bloom = bloom;
+        const Rgba8Image image = draw(camera);
+        CHECK(center(image).g > 240);
+        CHECK(image.at(1, 1).g > 80);
+    }
+}
+
 TEST_CASE_FIXTURE(BloomFixture, "Even pictures do not change, however strong it is") {
     frame.background = {0.2f, 0.4f, 0.7f};
     const Rgba8 without = center(draw(camera));

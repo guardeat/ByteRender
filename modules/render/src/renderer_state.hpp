@@ -47,6 +47,8 @@ public:
 private:
     [[nodiscard]] FrameBuffers& buffers() noexcept { return buffers_[buffer_index_]; }
 
+    [[nodiscard]] core::Result<void> add_passes(gpu::graph::RenderGraph& graph, const Frame& frame,
+                                                std::span<const View> views, const ParallelFor& parallel_for);
     void begin_pictures(const gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views);
     // Finds out what is visible and writes what every picture needs for the GPU.
     [[nodiscard]] core::Result<FrameAddresses> prepare(const Frame& frame, const ParallelFor& parallel_for);

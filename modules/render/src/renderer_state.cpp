@@ -9,18 +9,22 @@ namespace bytee::render::detail {
 
 namespace {
 
+static_assert(k_max_frame_objects <= k_max_instances);
+static_assert(k_max_frame_static_groups < k_max_instance_lists); // one list is the frame's own
+
 core::Result<void> validate(const Frame& frame, std::span<const View> views) {
     if (views.empty() || views.size() > k_max_views) {
         return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} views, not 1 to {}", views.size(),
                                 k_max_views);
     }
-    if (const std::size_t count = frame.objects().size() + frame.skinned_objects().size(); count > k_max_instances) {
+    if (const std::size_t count = frame.objects().size() + frame.skinned_objects().size();
+        count > k_max_frame_objects) {
         return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} objects, more than {}", count,
-                                k_max_instances);
+                                k_max_frame_objects);
     }
-    if (frame.static_groups().size() >= k_max_instance_lists) {
+    if (frame.static_groups().size() > k_max_frame_static_groups) {
         return core::make_error(core::ErrorCode::InvalidArgument, "Renderer::draw: {} static groups, more than {}",
-                                frame.static_groups().size(), k_max_instance_lists - 1);
+                                frame.static_groups().size(), k_max_frame_static_groups);
     }
     return {};
 }
@@ -58,31 +62,40 @@ RendererState::RendererState(gpu::Device& device, AssetStore& assets, FixedResou
 core::Result<void> RendererState::draw(gpu::graph::RenderGraph& graph, const Frame& frame, std::span<const View> views,
                                        const ParallelFor& parallel_for) {
     BYTEE_TRY(validate(frame, views));
-    assets_.begin_draw();
+    report_.problems.clear();
+    report_.views.clear();
+    const std::uint32_t last_buffer_index = buffer_index_;
     buffer_index_ = (buffer_index_ + 1) % static_cast<std::uint32_t>(buffers_.size());
+    assets_.begin_draw();
+    core::Result<void> added = add_passes(graph, frame, views, parallel_for);
+    if (!added) { // The GPU never sees this draw. The next one takes its place, or it would meet frames still in
+                  // flight.
+        assets_.cancel_draw();
+        buffer_index_ = last_buffer_index;
+    }
+    return added;
+}
+
+core::Result<void> RendererState::add_passes(gpu::graph::RenderGraph& graph, const Frame& frame,
+                                             std::span<const View> views, const ParallelFor& parallel_for) {
     begin_pictures(graph, frame, views);
 
-    core::Result<FrameAddresses> addresses = prepare(frame, parallel_for);
-    if (!addresses) {
-        return std::move(addresses).error();
-    }
-    const gpu::graph::BufferRef sky_light = add_sky_light_pass(graph, *addresses);
-    core::Result<std::optional<gpu::graph::BufferRef>> skinned = add_skin_pass(graph);
-    if (!skinned) {
-        return std::move(skinned).error();
-    }
+    FrameAddresses addresses;
+    BYTEE_TRY(keep(addresses, prepare(frame, parallel_for)));
+    const gpu::graph::BufferRef sky_light = add_sky_light_pass(graph, addresses);
+    std::optional<gpu::graph::BufferRef> skinned;
+    BYTEE_TRY(keep(skinned, add_skin_pass(graph)));
     const PictureContext context{.device = device_,
                                  .graph = graph,
                                  .frame = frame,
                                  .scene = scene_,
                                  .fixed = fixed_,
                                  .buffers = buffers(),
-                                 .addresses = *addresses,
+                                 .addresses = addresses,
                                  .sky_light = sky_light,
-                                 .skinned_buffer = *skinned,
-                                 .skinned_vertices = *skinned ? skinned_vertices_.source(device_) : VertexSource{},
+                                 .skinned_buffer = skinned,
+                                 .skinned_vertices = skinned ? skinned_vertices_.source(device_) : VertexSource{},
                                  .problems = report_.problems};
-    report_.views.clear();
     for (Picture& picture : std::span{pictures_}.first(views.size())) {
         BYTEE_TRY(picture.add_passes(context));
         report_.views.push_back(picture.report(scene_));
@@ -103,7 +116,6 @@ void RendererState::begin_pictures(const gpu::graph::RenderGraph& graph, const F
 }
 
 core::Result<FrameAddresses> RendererState::prepare(const Frame& frame, const ParallelFor& parallel_for) {
-    report_.problems.clear();
     FrameAddresses addresses{.sky_light = device_.info(fixed_.sky_light).device_address};
     GpuSky sky;
     {

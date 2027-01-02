@@ -15,7 +15,9 @@ SurfacePoint point_here() {
     point.position = in_position;
     point.normal = normalize(in_normal) * (gl_FrontFacing ? in_mirrored : -in_mirrored);
     point.tangent = in_tangent;
-    point.to_camera = normalize(pc.view.camera_position - in_position);
+    const vec3 to_camera = pc.view.camera_position - in_position;
+    point.distance = length(to_camera);
+    point.to_camera = to_camera / point.distance;
     point.uv = in_uv;
     point.tint = in_tint;
     point.time = pc.view.time;
@@ -55,6 +57,7 @@ void main() {
 
 #else
 
+#include "light_format.glsl"
 #include "mesh_light.glsl"
 
 layout(location = 0) out vec4 out_light;
@@ -62,7 +65,7 @@ layout(location = 0) out vec4 out_light;
 void main() {
     const SurfacePoint point = point_here();
     const Surface surface = surface_at(point);
-    const vec3 light = light_to_camera(point, surface);
+    const vec3 light = storable(light_to_camera(point, surface));
 #if defined(MASKED)
     // The edge, one pixel wide: how much of the pixel is there. Alpha to coverage gives it as many of its samples.
     const float width = max(fwidth(surface.opacity), 1e-4);

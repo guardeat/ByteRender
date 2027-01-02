@@ -53,8 +53,7 @@ TEST_CASE_FIXTURE(AlphaFixture, "The nearer of two panes hides more, in whatever
     const Rgba8 first = center(draw(camera));
     CHECK(first.r > first.g + 40);
     CHECK(first.g > 40);
-    frame.clear();
-    frame.background = {};
+    clear_frame();
     add_pane(green, -0.5f);
     add_pane(red, 0.5f);
     CHECK(is_near(center(draw(camera)), first, 1));
@@ -66,8 +65,7 @@ TEST_CASE_FIXTURE(AlphaFixture, "Panes are hidden by what is solid in front of t
     add_pane(glass, -0.5f);
     add_pane(solid, 0.5f);
     CHECK(center(draw(camera)).r == 0);
-    frame.clear();
-    frame.background = {};
+    clear_frame();
     add_pane(glass, 0.5f);
     add_pane(solid, -0.5f);
     const Rgba8 both = center(draw(camera));
@@ -81,8 +79,7 @@ TEST_CASE_FIXTURE(AlphaFixture, "The tint fades a transparent object, down to no
     const int faint = center(draw(camera)).r;
     CHECK(faint > 20);
     CHECK(faint < 130);
-    frame.clear();
-    frame.background = {};
+    clear_frame();
     add_pane(glass, 0.0f, 0.0f);
     CHECK(center(draw(camera)).r == 0);
     CHECK(renderer.report().views[0].objects == 0);
@@ -122,8 +119,7 @@ TEST_CASE_FIXTURE(AlphaFixture, "Masked surfaces are there or not, with smooth e
 
     // The sun shines straight at a wall through the pane.
     const render::MaterialId white = must(assets.add_material({.roughness = 1.0f}));
-    frame.clear();
-    frame.background = {};
+    clear_frame();
     frame.sun = render::Sun{.direction = {0.0f, 0.0f, -1.0f}, .shadow_distance = 20.0f};
     frame.add({.mesh = pane,
                .material = white,
@@ -136,8 +132,7 @@ TEST_CASE_FIXTURE(AlphaFixture, "Masked surfaces are there or not, with smooth e
 
 TEST_CASE_FIXTURE(AlphaFixture, "Two-sided surfaces are seen from behind, lit on the side that is seen") {
     const auto look = [&](bool two_sided, float sun_y) {
-        frame.clear();
-        frame.background = {};
+        clear_frame();
         frame.sun = render::Sun{.direction = {0.0f, sun_y, 0.0f}, .shadow_distance = 0.0f};
         frame.add({.mesh = plane, .material = must(assets.add_material({.roughness = 1.0f, .two_sided = two_sided}))});
         return center(draw(render::camera_looking_at({0.0f, -2.0f, 0.5f}, {}))).g;

@@ -10,19 +10,20 @@
 
 namespace bytee::render::detail {
 
-// One step of Bloom: draws `coarse` into a picture of another size.
+// One step of Bloom: draws `source` into a picture of another size: halves it, or blurs it and mixes it with a sharp
+// one.
 class BloomPass {
 private:
     gpu::graph::TextureRef output_;
 
 public:
     // Set for every draw.
-    gpu::graph::TextureRef coarse;
-    std::optional<gpu::graph::TextureRef> fine; // as large as the output: mixed with `coarse`
+    gpu::graph::TextureRef source;
+    std::optional<gpu::graph::TextureRef> sharp; // as large as the output; none: nothing is mixed
     core::Extent3D extent;
     gpu::GraphicsPipelineHandle pipeline;
     gpu::SamplerHandle sampler;
-    float amount = 0.0f; // of `coarse` in the mixture
+    float amount = 0.0f; // of `source` in the mixture
     bool calms = false;  // single bright pixels
 
     void setup(gpu::graph::PassBuilder& builder);

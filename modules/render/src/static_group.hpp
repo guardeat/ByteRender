@@ -8,7 +8,6 @@
 #include <bytee/render/frame.hpp>
 
 #include <cstdint>
-#include <functional>
 #include <span>
 #include <vector>
 
@@ -34,14 +33,22 @@ struct StaticGroup {
     std::vector<StaticRegion> regions;
     std::vector<StaticItem> items;
     std::vector<std::uint32_t> material_slots; // of all items, each once
-    std::vector<Object> objects;               // the same objects as they were given: not read while drawing
+    std::vector<Object> objects;               // as they were given; drawing reads only the tints of transparent ones
+};
+
+// An object of a group that is being made.
+struct PlacedObject {
+    Object object;
+    Sphere bounds; // in the world
 };
 
 inline constexpr std::uint32_t k_max_region_objects = 128;
 
 // Halves the objects along their widest extent until few enough are left. Reorders `objects`; every region is a range
 // of it.
-[[nodiscard]] std::vector<StaticRegion> divide_into_regions(std::span<Object> objects,
-                                                            const std::function<Sphere(const Object&)>& bounds_of);
+[[nodiscard]] std::vector<StaticRegion> divide_into_regions(std::span<PlacedObject> objects);
+
+// All but its materials and what is on the GPU.
+[[nodiscard]] StaticGroup make_static_group(std::vector<PlacedObject> objects);
 
 } // namespace bytee::render::detail

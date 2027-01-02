@@ -23,15 +23,15 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
 1. Layering: ByteMath, ByteGPU ← `bytee::render` ← user code. ByteGPU never learns about meshes, materials or lights.
 2. **No graphics API types.** Everything goes through ByteGPU: no `Vk*` anywhere.
 3. **No ECS, no scene hierarchy, no window, no game code.** What to draw arrives as plain data for one frame
-   (architecture §3), never as references into a living world.
+   (architecture §4), never as references into a living world.
 4. **No static classes, no singletons, no global mutable state.** Every object is an instance.
 5. Rendering never requires a window: features are validated by headless image tests.
 6. **No sentinel values, no parallel arrays where a struct fits**, strong ids instead of interchangeable integers.
 7. No heap allocation, exceptions, RTTI, virtual calls or locks in per-draw work.
 8. **No pipeline is created after `create_renderer()`.** Materials are data, never shader variants; a program's own
    surfaces are given to `create_renderer()`.
-9. **Programs add their own in three places only** (architecture §13): effects, surfaces, moving vertices. What is for one
-   kind of game (water, shields, grass) is a sample, never a part of the library.
+9. **Programs add their own in three places only** (architecture §13): effects, surfaces, moving vertices. What is for
+   one kind of game (water, shields, grass) is a sample, never a part of the library.
 10. The library does not log per frame: what went wrong is in the report, by object tag.
 
 ## Glossary (use these words consistently)
@@ -45,9 +45,10 @@ lights, cameras, and how a frame is drawn from them. It stands on ByteGPU (RHI a
 | skinned object | an object that brings the matrices of its joints: a character in a pose (`SkinnedObject`) |
 | light | a point or spot light; the sun and the sky are apart (`PointLight`, `SpotLight`, `Sun`, `Sky`) |
 | camera | from where and how wide the world is seen (`Camera`) |
+| picture | what one view shows, as pixels |
 | view | a camera and the texture it is drawn into (`View`) |
 | effect | the caller's passes between the scene and tone mapping (`Effect`, `SceneImage`) |
-| surface | how a material looks and its vertices move, by GLSL functions of the program's own (`Surface`, `SurfaceId`) |
+| surface | how a material looks and its vertices move, by the program's own GLSL functions (`Surface`, `SurfaceId`) |
 | instance | an object as the GPU reads it, 48 bytes; internal. `gpu::Instance` is something else |
 | batch | the objects of a frame that one command can draw: same mesh, same kind of surface; internal |
 | pass | one node of the render graph |

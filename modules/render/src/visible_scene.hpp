@@ -10,6 +10,7 @@
 #include <bytee/render/parallel_for.hpp>
 #include <bytee/render/report.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <vector>
@@ -55,8 +56,13 @@ private:
                      const ParallelFor& parallel_for);
     void add_skinned_objects(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
                              std::vector<Problem>& problems);
-    void add_static_groups(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
-                           std::vector<Problem>& problems, const ParallelFor& parallel_for);
+    // Notes what must be skinned, and where its vertices will be.
+    [[nodiscard]] MeshGeometry add_skin_job(const Mesh& mesh, std::span<const math::Mat4> joints,
+                                            const GeometryStore& store);
+    [[nodiscard]] std::size_t find_near_regions(const Frame& frame, std::span<const CullVolume> volumes,
+                                                const AssetStore::Reader& assets, std::vector<Problem>& problems);
+    void add_near_regions(std::size_t item_count, const AssetStore::Reader& assets, std::vector<Problem>& problems,
+                          const ParallelFor& parallel_for);
     void make_draw_lists(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
                          const ParallelFor& parallel_for);
 };

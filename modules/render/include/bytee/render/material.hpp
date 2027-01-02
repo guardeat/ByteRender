@@ -30,7 +30,7 @@ struct MaterialDesc {
     math::Vec3 emissive; // light it gives off, as seen; lights nothing else
     TextureId emissive_texture;
     AlphaMode alpha_mode = AlphaMode::Opaque;
-    float opacity = 1.0f;
+    float opacity = 1.0f;      // 0: not drawn if Transparent, whatever its surface makes of it
     float alpha_cutoff = 0.5f; // of AlphaMode::Masked
     bool two_sided = false;    // seen from behind, too: leaves, cloth
     // How it looks beyond that, if the program has a function for it: one of RendererDesc::surfaces.
@@ -39,7 +39,7 @@ struct MaterialDesc {
     // How far the surface moves vertices at most, in world units; it cannot move them farther. Objects count as so much
     // larger when it is decided what is in view: no more than needed. Above 0 if the surface moves vertices.
     float max_offset = 0.0f;
-    std::string_view debug_name;
+    std::string_view debug_name; // for error messages; not kept
 };
 
 } // namespace bytee::render

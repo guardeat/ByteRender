@@ -31,6 +31,7 @@ struct RenderFixture : bytee::tests::DeviceFixture {
     Renderer renderer;
     Assets& assets;
     Frame frame;
+    gpu::Format target_format = k_format; // what draw() draws into: that of the renderer
     ParallelFor parallel_for;             // what draw() uses
     std::span<const Effect> view_effects; // of the first view draw() draws
 
@@ -45,6 +46,12 @@ struct RenderFixture : bytee::tests::DeviceFixture {
         return std::move(*result);
     }
 
+    // An empty frame: black, so that only what is in it gives light.
+    void clear_frame() {
+        frame.clear();
+        frame.background = {};
+    }
+
     [[nodiscard]] Rgba8Image draw(const Camera& camera) { return std::move(draw({&camera, 1}).front()); }
 
     // One image per camera, all of one draw().
@@ -55,7 +62,7 @@ struct RenderFixture : bytee::tests::DeviceFixture {
         for (const Camera& camera : cameras) {
             targets.push_back(
                 must(device.create_texture({.extent = {.width = k_size, .height = k_size},
-                                            .format = k_format,
+                                            .format = target_format,
                                             .usage = gpu::TextureUsage::ColorAttachment | gpu::TextureUsage::CopySrc,
                                             .debug_name = "target"})));
             views.push_back({.camera = camera,
@@ -80,9 +87,9 @@ struct RenderFixture : bytee::tests::DeviceFixture {
     }
 
     [[nodiscard]] static Renderer make_renderer(gpu::Device& device, std::uint32_t sample_count = 4,
-                                                std::span<const Surface> surfaces = {}) {
+                                                std::span<const Surface> surfaces = {}, gpu::Format format = k_format) {
         return must(
-            create_renderer(device, {.target_format = k_format, .sample_count = sample_count, .surfaces = surfaces}));
+            create_renderer(device, {.target_format = format, .sample_count = sample_count, .surfaces = surfaces}));
     }
 };
 

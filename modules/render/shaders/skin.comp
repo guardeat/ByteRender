@@ -19,7 +19,9 @@ struct Joint {
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Skin { SkinVertex at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Joints { Joint at[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutputPositions { vec3 at[]; };
-layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutputAttributes { VertexAttributes at[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutputAttributes {
+    VertexAttributes at[];
+};
 
 layout(push_constant, scalar) uniform PushConstants {
     Positions positions;

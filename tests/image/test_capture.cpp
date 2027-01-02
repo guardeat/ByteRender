@@ -49,7 +49,7 @@ public:
 
 struct CaptureFixture : RenderFixture {
     render::Camera camera = render::camera_looking_at({1.0f, 2.0f, 5.0f}, {});
-    std::array<render::CaptureView, 1> views{render::CaptureView{.camera = camera, .picture = {64, 64}}};
+    std::array<render::CaptureView, 1> views{render::CaptureView{.camera = camera, .picture_size = {64, 64}}};
 
     // Something of everything.
     void fill_frame() {
@@ -124,7 +124,7 @@ TEST_CASE_FIXTURE(CaptureFixture, "A captured frame looks exactly the same in an
     renderer = make_renderer(device); // knows nothing of the first one's assets
     const render::Capture capture = must(render::load_capture(assets, file.path()));
     REQUIRE(capture.views.size() == 1);
-    CHECK(capture.views[0].picture.width == 64);
+    CHECK(capture.views[0].picture_size.width == 64);
     frame = capture.frame;
     const Rgba8Image again = draw(capture.views[0].camera);
     CHECK(std::ranges::equal(original.pixels, again.pixels));

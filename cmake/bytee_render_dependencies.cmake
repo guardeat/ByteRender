@@ -54,6 +54,11 @@ endfunction()
 # BytePlatform on GLFW: windows and input of the samples. Sets <out_dir> to its source directory, whose sample helpers
 # ours use.
 function(bytee_render_add_byteplatform out_dir)
+    if(TARGET bytee_platform)
+        get_target_property(platform_dir bytee_platform SOURCE_DIR)
+        set(${out_dir} "${platform_dir}" PARENT_SCOPE)
+        return()
+    endif()
     bytee_render_find_library(source_dir BytePlatform "${BYTEE_RENDER_BYTEPLATFORM_DIR}"
         43c3a6053c83573679786725712263750e001b89
         4a6527e5e81c6e2bf22fc638e2461040c3941f6c78d0ae2d43a9399f38e6dae8)
@@ -61,8 +66,8 @@ function(bytee_render_add_byteplatform out_dir)
     set(${out_dir} "${source_dir}" PARENT_SCOPE)
 endfunction()
 
-# cgltf (glTF) and stb (PNG and JPEG): single headers, compiled in a target of their own without our warning flags.
-function(bytee_render_fetch_gltf_readers)
+# cgltf (glTF) and stb (PNG and JPEG): single headers. Sets <out_dirs> to where they are.
+function(bytee_render_fetch_gltf_readers out_dirs)
     FetchContent_Declare(cgltf
         URL https://github.com/jkuhlmann/cgltf/archive/refs/tags/v1.15.tar.gz
         URL_HASH SHA256=84e352092e5cd6aab7f66de62ddb66beb5e6f18d412ca9d12950d7a55bfef25a
@@ -74,10 +79,7 @@ function(bytee_render_fetch_gltf_readers)
         SOURCE_SUBDIR do-not-build
     )
     FetchContent_MakeAvailable(cgltf stb)
-    add_library(bytee_render_gltf_readers STATIC "${PROJECT_SOURCE_DIR}/modules/gltf/src/third_party.cpp")
-    target_include_directories(bytee_render_gltf_readers SYSTEM PUBLIC "${cgltf_SOURCE_DIR}" "${stb_SOURCE_DIR}")
-    target_compile_features(bytee_render_gltf_readers PRIVATE cxx_std_23)
-    set_target_properties(bytee_render_gltf_readers PROPERTIES CXX_EXTENSIONS OFF)
+    set(${out_dirs} "${cgltf_SOURCE_DIR}" "${stb_SOURCE_DIR}" PARENT_SCOPE)
 endfunction()
 
 # A model for the sample, from Khronos' glTF-Sample-Assets: Lantern (CC0). Downloaded into the build directory once.

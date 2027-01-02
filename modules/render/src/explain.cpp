@@ -18,17 +18,19 @@ Visibility explain_object(const Object& object, std::optional<std::span<const ma
     if (mesh == nullptr) {
         return assets.is_loading(object.mesh) ? Visibility::LoadingMesh : Visibility::UnknownMesh;
     }
-    if (joints && (!mesh->skin || joints->size() < mesh->skin->joint_bounds.size())) {
-        return Visibility::WrongJointCount;
-    }
-    const Sphere bounds = transform_sphere(
-        object.transform, joints ? detail::posed_bounds(mesh->skin->joint_bounds, *joints) : mesh->bounds);
+    const bool has_joints = !joints || (mesh->skin && joints->size() >= mesh->skin->joint_bounds.size());
+    const Sphere bounds =
+        transform_sphere(object.transform,
+                         joints && has_joints ? detail::posed_bounds(mesh->skin->joint_bounds, *joints) : mesh->bounds);
     if (!detail::is_finite(bounds)) {
         return Visibility::InvalidTransform;
     }
     const detail::SurfaceTraits& surface = assets.materials().surface(assets.materials().slot(object.material));
     if (!detail::shows(surface, object.tint)) {
         return Visibility::FullyTransparent;
+    }
+    if (!has_joints) {
+        return Visibility::WrongJointCount;
     }
     const detail::SphereTest test = detail::test_sphere(volume, detail::widened(bounds, surface.max_offset));
     if (!test.in_front) {
@@ -42,10 +44,10 @@ Visibility explain_object(const Object& object, std::optional<std::span<const ma
 
 } // namespace
 
-Visibility explain(const Assets& assets, const Frame& frame, const Camera& camera, core::Extent2D picture,
+Visibility explain(const Assets& assets, const Frame& frame, const Camera& camera, core::Extent2D picture_size,
                    std::uint64_t tag) {
-    const float aspect = static_cast<float>(picture.width) / static_cast<float>(picture.height);
-    const detail::CullVolume volume = detail::camera_volume(camera, aspect, picture.height);
+    const float aspect = static_cast<float>(picture_size.width) / static_cast<float>(picture_size.height);
+    const detail::CullVolume volume = detail::camera_volume(camera, aspect, picture_size.height);
     const detail::AssetStore::Reader reader{*assets.store_};
     std::optional<Visibility> answer;
     const auto look_at = [&](const Object& object, std::optional<std::span<const math::Mat4>> joints) {

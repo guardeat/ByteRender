@@ -1,6 +1,7 @@
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #include "bytee/bindless.glsl"
+#include "light_format.glsl"
 #include "sky.glsl"
 #include "sky_draw.glsl"
 
@@ -23,5 +24,5 @@ void main() {
     if (sky.kind == k_sky_air) {
         light += sun_disk(sky, direction);
     }
-    out_light = vec4(light, 1.0);
+    out_light = vec4(storable(light), 1.0);
 }

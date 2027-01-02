@@ -5,8 +5,6 @@
 
 namespace bytee::render::detail {
 
-inline constexpr gpu::Format k_distance_format = gpu::Format::R32Float;
-
 // Brings the samples of each pixel together, for effects: light as SceneImage::light, depth as SceneImage::distance.
 class ResolvePass {
 private:

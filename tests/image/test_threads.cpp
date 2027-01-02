@@ -173,6 +173,8 @@ TEST_CASE_FIXTURE(ThreadsFixture, "Loading, changing and removing on other threa
     }
     CHECK(failures == 0);
     static_cast<void>(draw_parallel({.position = {0.0f, 0.0f, 20.0f}}));
-    CHECK(std::ranges::find(renderer.report().problems, render::ProblemKind::UnknownMesh, &render::Problem::kind)
-              ->count == 6 + 8);
+    const std::vector<render::Problem>& problems = renderer.report().problems;
+    const auto unknown = std::ranges::find(problems, render::ProblemKind::UnknownMesh, &render::Problem::kind);
+    REQUIRE(unknown != problems.end());
+    CHECK(unknown->count == 6 + 8);
 }

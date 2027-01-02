@@ -58,6 +58,16 @@ TEST_CASE_FIXTURE(ExplainFixture, "Every reason is found") {
     CHECK(ask(1) == Visibility::UnknownMesh);
 }
 
+TEST_CASE_FIXTURE(ExplainFixture, "Of several reasons, the explanation names the one the report does") {
+    const std::array<bytee::math::Mat4, 1> pose{}; // for a mesh without a skin
+    const float infinite = std::numeric_limits<float>::infinity();
+    frame.add({.mesh = box, .transform = {.translation = {infinite, 0.0f, 0.0f}}, .tag = 1}, pose);
+    CHECK(ask(1) == Visibility::InvalidTransform);
+    static_cast<void>(draw(camera));
+    REQUIRE(renderer.report().problems.size() == 1);
+    CHECK(renderer.report().problems[0].kind == render::ProblemKind::InvalidTransform);
+}
+
 TEST_CASE_FIXTURE(ExplainFixture, "Of several objects with one tag, a visible one decides") {
     add(1, {30.0f, 0.0f, 0.0f});
     CHECK(ask(1) == Visibility::OutsideView);

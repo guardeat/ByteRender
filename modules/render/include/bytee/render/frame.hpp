@@ -14,6 +14,10 @@
 
 namespace bytee::render {
 
+inline constexpr std::uint32_t k_max_frame_objects = 1u
+                                                     << 20; // posed ones included; those of static groups do not count
+inline constexpr std::uint32_t k_max_frame_static_groups = 4095;
+
 // An object whose mesh is bent by a skeleton. Frame keeps the matrices.
 struct SkinnedObject {
     Object object;

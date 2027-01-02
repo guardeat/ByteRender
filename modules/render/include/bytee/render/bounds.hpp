@@ -25,4 +25,9 @@ struct Box {
     math::Vec3 high;
 };
 
+// The smallest box around `box` and `point`.
+[[nodiscard]] constexpr Box including(const Box& box, math::Vec3 point) noexcept {
+    return {.low = math::min(box.low, point), .high = math::max(box.high, point)};
+}
+
 } // namespace bytee::render

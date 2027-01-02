@@ -33,8 +33,8 @@ struct Surface {
     std::span<const std::uint32_t> opaque;
     std::span<const std::uint32_t> masked;
     std::span<const std::uint32_t> transparent;
-    std::span<const std::uint32_t> shadow; // of masked ones
-    std::span<const std::uint32_t> vertex; // empty, like the next: vertices stay where they are
+    std::span<const std::uint32_t> shadow; // the fragment shader of masked materials' shadows
+    std::span<const std::uint32_t> vertex; // both empty: vertices stay where they are
     std::span<const std::uint32_t> shadow_vertex;
 
     [[nodiscard]] constexpr bool moves_vertices() const noexcept { return !vertex.empty(); }

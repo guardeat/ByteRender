@@ -5,7 +5,7 @@
 
 namespace bytee::render::detail {
 
-// Brings the light the scene pass has collected into the range of the target, and its samples together.
+// Brings light into the range of the target, and its samples together if there are several.
 class ToneMapPass {
 private:
     bool target_encodes_ = false; // the target's format turns linear colors into sRGB

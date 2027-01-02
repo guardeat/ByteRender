@@ -8,13 +8,21 @@ namespace bytee::render::detail {
 
 namespace {
 
-// How much a matrix can stretch a distance, at most.
+// How much a matrix can stretch a distance, at most: the root of the largest eigenvalue of transpose(M) * M, which is
+// no larger than any row's sum. Exact if the columns are at right angles.
 float max_scale(const math::Mat4& matrix) noexcept {
     const auto column = [&matrix](std::size_t i) {
         const math::Vec4 value = matrix.columns[i];
-        return math::length_squared(math::Vec3{value.x, value.y, value.z});
+        return math::Vec3{value.x, value.y, value.z};
     };
-    return std::sqrt(math::max(column(0), math::max(column(1), column(2))));
+    const math::Vec3 x = column(0);
+    const math::Vec3 y = column(1);
+    const math::Vec3 z = column(2);
+    const float xy = math::abs(math::dot(x, y));
+    const float yz = math::abs(math::dot(y, z));
+    const float zx = math::abs(math::dot(z, x));
+    return std::sqrt(math::max(math::length_squared(x) + xy + zx,
+                               math::max(math::length_squared(y) + xy + yz, math::length_squared(z) + yz + zx)));
 }
 
 Sphere enclosing(const Sphere& a, const Sphere& b) noexcept {
@@ -48,8 +56,7 @@ JointBounds compute_joint_bounds(const MeshDesc& desc) {
     for_each_influence(desc, [&boxes](std::uint16_t joint, const Vertex& vertex) {
         boxes.resize(std::max(boxes.size(), std::size_t{joint} + 1));
         std::optional<Box>& box = boxes[joint];
-        box = box ? Box{.low = math::min(box->low, vertex.position), .high = math::max(box->high, vertex.position)}
-                  : Box{.low = vertex.position, .high = vertex.position};
+        box = including(box.value_or(Box{.low = vertex.position, .high = vertex.position}), vertex.position);
     });
     JointBounds bounds(boxes.size());
     for (std::size_t joint = 0; joint < boxes.size(); ++joint) {

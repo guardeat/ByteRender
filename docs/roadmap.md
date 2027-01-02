@@ -40,8 +40,6 @@ Nothing here is for one kind of game (architecture §13); water, shields or gras
 - [x] **Step 19 — Moving vertices.** Surfaces may move the vertices of their meshes, shadows included. Sample
   `12_island`: a sea with things that float on it, a flag, grass.
 
-ByteRuntime's `runtime_render` can start after Step 7: from then on `Frame` only gains fields.
-
 ## Later (measure or need first)
 - Levels of detail made on `add_mesh`, chosen by their error in pixels
 - Shadow cascades redrawn only where something moved; spot light shadows

@@ -28,20 +28,20 @@ void DrawList::cull(std::span<const SceneItem> items, const CullVolume& volume) 
         }
     }
     visible_count_ = count;
-    shows_transparent_ = volume.shows_transparent;
+    volume_ = volume;
 }
 
 void DrawList::place(SceneItems& scene, InstanceList& instances) const {
     for (const std::uint32_t index : std::span{visible_items_}.first(visible_count_)) {
         SceneItem& item = scene.items()[index];
-        if (shows_transparent_ || !scene.is_transparent(item)) {
+        if (volume_.shows_transparent || !scene.is_transparent(item)) {
             instances.place(item);
         }
     }
 }
 
-void DrawList::build(const SceneItems& scene, const CullVolume& volume) {
-    make_solid_draws(scene, volume);
+void DrawList::build(const SceneItems& scene) {
+    make_solid_draws(scene);
     for (const std::uint32_t index : std::span{visible_items_}.first(visible_count_)) {
         const SceneItem& item = scene.items()[index];
         if (!scene.is_transparent(item)) {
@@ -55,16 +55,16 @@ void DrawList::build(const SceneItems& scene, const CullVolume& volume) {
     }
 }
 
-void DrawList::make_solid_draws(const SceneItems& scene, const CullVolume& volume) {
+void DrawList::make_solid_draws(const SceneItems& scene) {
     next_place_.assign(scene.batches().size(), 0);
     transparent_items_.clear();
     for (const std::uint32_t index : std::span{visible_items_}.first(visible_count_)) {
         const SceneItem& item = scene.items()[index];
         if (!scene.is_transparent(item)) {
             ++next_place_[item.batch];
-        } else if (shows_transparent_) {
+        } else if (volume_.shows_transparent) {
             transparent_items_.push_back(
-                {.depth = math::dot(item.bounds.center - volume.origin, volume.forward), .item = index});
+                {.depth = math::dot(item.bounds.center - volume_.origin, volume_.forward), .item = index});
         }
     }
     draws_.clear();

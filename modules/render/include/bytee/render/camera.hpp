@@ -11,9 +11,9 @@ namespace bytee::render {
 struct Camera {
     math::Vec3 position;
     math::Quat rotation;
-    float vertical_fov = math::radians(60.0f);
-    float z_near = 0.1f;
-    float exposure = 1.0f; // multiplies all light
+    float vertical_fov = math::radians(60.0f); // between 0 and pi
+    float z_near = 0.1f;                       // above 0; what is closer is not seen
+    float exposure = 1.0f;                     // multiplies all light
     // The part of the light the lens scatters, from 0 to 1: bright things glow. 0.05 is subtle, 0.2 a dream; 0 costs
     // nothing.
     float bloom = 0.0f;
@@ -33,7 +33,8 @@ struct CameraRays {
 // `target` is not at `position` nor straight above or below it (asserted).
 [[nodiscard]] Camera camera_looking_at(math::Vec3 position, math::Vec3 target) noexcept;
 
-// `aspect`: width / height of the picture. World space to clip space.
+// `aspect`: width / height of the picture. World space to clip space, +Y up. Depth is reversed:
+// 1 at z_near, and towards 0 the farther away.
 [[nodiscard]] math::Mat4 view_projection(const Camera& camera, float aspect) noexcept;
 
 } // namespace bytee::render

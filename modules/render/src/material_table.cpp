@@ -3,7 +3,6 @@
 #include <bytee/math/scalar.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <utility>
 
@@ -19,28 +18,9 @@ bool is_fraction(float value) noexcept {
     return value >= 0.0f && value <= 1.0f; // false for NaN
 }
 
-constexpr std::array k_texture_members{&MaterialDesc::base_color_texture, &MaterialDesc::metallic_roughness_texture,
-                                       &MaterialDesc::normal_texture, &MaterialDesc::emissive_texture};
-
-std::uint32_t texture_index(TextureId id, const TexturePool& textures, const gpu::Texture& fallback) noexcept {
-    const gpu::Texture* texture = textures.try_get(id);
-    return gpu::bindless_index((texture != nullptr && texture->handle().is_valid() ? *texture : fallback).handle());
-}
-
-GpuMaterial to_gpu(const MaterialDesc& desc, const TexturePool& textures, const DefaultTextures& defaults) noexcept {
-    return {.base_color = desc.base_color,
-            .roughness = desc.roughness,
-            .emissive = desc.emissive,
-            .metallic = desc.metallic,
-            .normal_strength = desc.normal_strength,
-            .base_color_texture = texture_index(desc.base_color_texture, textures, defaults.white),
-            .metallic_roughness_texture = texture_index(desc.metallic_roughness_texture, textures, defaults.white),
-            .normal_texture = texture_index(desc.normal_texture, textures, defaults.flat_normal),
-            .emissive_texture = texture_index(desc.emissive_texture, textures, defaults.white),
-            .opacity = desc.opacity,
-            .alpha_cutoff = desc.alpha_cutoff,
-            .parameters = desc.parameters,
-            .max_offset = desc.max_offset};
+std::uint32_t texture_index(TextureId id, const TextureTable& textures, const gpu::Texture& fallback) noexcept {
+    const gpu::Texture* texture = find_texture(textures, id);
+    return gpu::bindless_index(texture != nullptr ? *texture : fallback);
 }
 
 } // namespace
@@ -62,32 +42,31 @@ core::Result<void> validate(const MaterialDesc& desc) {
 }
 
 MaterialTable::MaterialTable(std::uint32_t capacity, std::vector<KnownSurface> surfaces,
-                             const DefaultTextures& defaults)
-    : surfaces_(std::move(surfaces))
+                             DefaultTextures default_textures)
+    : default_textures_(std::move(default_textures))
+    , surfaces_(std::move(surfaces))
     , materials_(capacity) {
-    const TexturePool no_textures{0};
-    gpu_materials_.push_back(to_gpu({.base_color = {0.5f, 0.5f, 0.5f}}, no_textures, defaults));
+    gpu_materials_.push_back(to_gpu({.base_color = {0.5f, 0.5f, 0.5f}}, TextureTable{0}));
     slots_.push_back({.has_material = true}); // k_plain_material
 }
 
-MaterialId MaterialTable::add(const MaterialDesc& desc, const TexturePool& textures, const DefaultTextures& defaults) {
+MaterialId MaterialTable::add(const MaterialDesc& desc, const TextureTable& textures) {
     const MaterialId id = materials_.insert(Material{.desc = desc});
     if (id.is_valid()) {
         Material& material = materials_.get(id);
         material.desc.debug_name = {}; // the caller's text; nothing here outlives it
         material.slot = take_slot();
-        write(material.slot, to_gpu(desc, textures, defaults));
+        write(material.slot, to_gpu(desc, textures));
         slots_[material.slot].surface = traits_of(desc);
     }
     return id;
 }
 
-void MaterialTable::set(MaterialId id, const MaterialDesc& desc, const TexturePool& textures,
-                        const DefaultTextures& defaults) {
+void MaterialTable::set(MaterialId id, const MaterialDesc& desc, const TextureTable& textures) {
     if (Material* material = materials_.try_get(id)) {
         material->desc = desc;
         material->desc.debug_name = {};
-        write(material->slot, to_gpu(desc, textures, defaults));
+        write(material->slot, to_gpu(desc, textures));
         slots_[material->slot].surface = traits_of(desc);
     }
 }
@@ -103,25 +82,25 @@ void MaterialTable::remove(MaterialId id) {
     }
 }
 
-void MaterialTable::update_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults) {
+void MaterialTable::update_texture(TextureId texture, const TextureTable& textures) {
     materials_.for_each([&](MaterialId, const Material& material) {
-        if (std::ranges::any_of(k_texture_members, [&](auto member) { return material.desc.*member == texture; })) {
-            write(material.slot, to_gpu(material.desc, textures, defaults));
+        if (std::ranges::any_of(k_material_textures, [&](auto member) { return material.desc.*member == texture; })) {
+            write(material.slot, to_gpu(material.desc, textures));
         }
     });
 }
 
-void MaterialTable::forget_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults) {
+void MaterialTable::forget_texture(TextureId texture, const TextureTable& textures) {
     materials_.for_each([&](MaterialId, Material& material) {
         bool used = false;
-        for (TextureId MaterialDesc::* member : k_texture_members) {
+        for (TextureId MaterialDesc::* member : k_material_textures) {
             if (material.desc.*member == texture) {
                 material.desc.*member = {};
                 used = true;
             }
         }
         if (used) {
-            write(material.slot, to_gpu(material.desc, textures, defaults));
+            write(material.slot, to_gpu(material.desc, textures));
         }
     });
 }
@@ -156,6 +135,23 @@ const MaterialDesc* MaterialTable::find(MaterialId id) const noexcept {
 void MaterialTable::remove_static_user(std::uint32_t slot) {
     --slots_[slot].static_users;
     free_slot_if_unused(slot);
+}
+
+GpuMaterial MaterialTable::to_gpu(const MaterialDesc& desc, const TextureTable& textures) const noexcept {
+    const gpu::Texture& white = default_textures_.white;
+    return {.base_color = desc.base_color,
+            .roughness = desc.roughness,
+            .emissive = desc.emissive,
+            .metallic = desc.metallic,
+            .normal_strength = desc.normal_strength,
+            .base_color_texture = texture_index(desc.base_color_texture, textures, white),
+            .metallic_roughness_texture = texture_index(desc.metallic_roughness_texture, textures, white),
+            .normal_texture = texture_index(desc.normal_texture, textures, default_textures_.flat_normal),
+            .emissive_texture = texture_index(desc.emissive_texture, textures, white),
+            .opacity = desc.opacity,
+            .alpha_cutoff = desc.alpha_cutoff,
+            .parameters = desc.parameters,
+            .max_offset = desc.max_offset};
 }
 
 SurfaceTraits MaterialTable::traits_of(const MaterialDesc& desc) const noexcept {

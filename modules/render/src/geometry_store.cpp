@@ -13,7 +13,45 @@ namespace {
 constexpr std::uint32_t k_page_vertices = 1u << 18;
 constexpr std::uint32_t k_page_indices = 1u << 20;
 
-core::Result<GeometryStore::Page> create_page(gpu::Device& device, std::uint32_t vertices, std::uint32_t indices) {
+std::optional<GeometryRange> allocate_in(GeometryStore::Page& page, std::uint32_t index, std::uint32_t vertex_count,
+                                         std::uint32_t index_count) {
+    const std::optional<Range> vertices = page.free_vertices.allocate(vertex_count);
+    if (!vertices) {
+        return std::nullopt;
+    }
+    const std::optional<Range> indices = page.free_indices.allocate(index_count);
+    if (!indices) {
+        page.free_vertices.free(*vertices);
+        return std::nullopt;
+    }
+    return GeometryRange{.page = index, .vertices = *vertices, .indices = *indices};
+}
+
+} // namespace
+
+std::optional<GeometryRange> GeometryStore::allocate(std::uint32_t vertex_count, std::uint32_t index_count) {
+    for (std::uint32_t i = 0; i < pages_.size(); ++i) {
+        if (const std::optional<GeometryRange> range = allocate_in(pages_[i], i, vertex_count, index_count)) {
+            return range;
+        }
+    }
+    return std::nullopt;
+}
+
+GeometryRange GeometryStore::allocate_in_new(Page page, std::uint32_t vertex_count, std::uint32_t index_count) {
+    pages_.push_back(std::move(page));
+    return *allocate_in(pages_.back(), static_cast<std::uint32_t>(pages_.size() - 1), vertex_count, index_count);
+}
+
+void GeometryStore::free(const GeometryRange& range) {
+    pages_[range.page].free_vertices.free(range.vertices);
+    pages_[range.page].free_indices.free(range.indices);
+}
+
+core::Result<GeometryStore::Page> create_page(gpu::Device& device, std::uint32_t vertex_count,
+                                              std::uint32_t index_count) {
+    const std::uint32_t vertices = std::max(k_page_vertices, vertex_count);
+    const std::uint32_t indices = std::max(k_page_indices, index_count);
     using enum gpu::BufferUsage;
     core::Result<gpu::Buffer> positions = device.create_buffer({.size = std::uint64_t{vertices} * sizeof(math::Vec3),
                                                                 .usage = Storage | CopyDst | CopySrc,
@@ -44,43 +82,6 @@ core::Result<GeometryStore::Page> create_page(gpu::Device& device, std::uint32_t
                                .attributes_address = attributes_address,
                                .free_vertices = RangeAllocator{vertices},
                                .free_indices = RangeAllocator{indices}};
-}
-
-std::optional<GeometryRange> allocate_in(GeometryStore::Page& page, std::uint32_t index, std::uint32_t vertex_count,
-                                         std::uint32_t index_count) {
-    const std::optional<Range> vertices = page.free_vertices.allocate(vertex_count);
-    if (!vertices) {
-        return std::nullopt;
-    }
-    const std::optional<Range> indices = page.free_indices.allocate(index_count);
-    if (!indices) {
-        page.free_vertices.free(*vertices);
-        return std::nullopt;
-    }
-    return GeometryRange{.page = index, .vertices = *vertices, .indices = *indices};
-}
-
-} // namespace
-
-core::Result<GeometryRange> GeometryStore::allocate(gpu::Device& device, std::uint32_t vertex_count,
-                                                    std::uint32_t index_count) {
-    for (std::uint32_t i = 0; i < pages_.size(); ++i) {
-        if (const std::optional<GeometryRange> range = allocate_in(pages_[i], i, vertex_count, index_count)) {
-            return *range;
-        }
-    }
-    core::Result<Page> page =
-        create_page(device, std::max(k_page_vertices, vertex_count), std::max(k_page_indices, index_count));
-    if (!page) {
-        return std::move(page).error();
-    }
-    pages_.push_back(std::move(*page));
-    return *allocate_in(pages_.back(), static_cast<std::uint32_t>(pages_.size() - 1), vertex_count, index_count);
-}
-
-void GeometryStore::free(const GeometryRange& range) {
-    pages_[range.page].free_vertices.free(range.vertices);
-    pages_[range.page].free_indices.free(range.indices);
 }
 
 } // namespace bytee::render::detail

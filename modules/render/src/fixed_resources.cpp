@@ -1,16 +1,20 @@
 #include "fixed_resources.hpp"
 
+#include "keep.hpp"
 #include "scene_items.hpp"
 #include "sky_light_pass.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <span>
-#include <utility>
 
 namespace bytee::render::detail {
 
 namespace {
+
+constexpr std::uint32_t k_min_shadow_resolution = 64;
+constexpr std::uint32_t k_max_shadow_resolution = 8192;
+constexpr std::uint32_t k_max_meshes = 1u << k_mesh_slot_bits;
 
 core::Result<void> validate(std::span<const Surface> surfaces) {
     if (surfaces.size() > k_max_surfaces) {
@@ -27,13 +31,14 @@ core::Result<void> validate(std::span<const Surface> surfaces) {
 }
 
 core::Result<void> validate(const RendererDesc& desc) {
-    if (desc.shadow_resolution < 64 || desc.shadow_resolution > 8192) {
+    if (desc.shadow_resolution < k_min_shadow_resolution || desc.shadow_resolution > k_max_shadow_resolution) {
         return core::make_error(core::ErrorCode::InvalidArgument,
-                                "create_renderer: shadow_resolution is {}, not 64 to 8192", desc.shadow_resolution);
+                                "create_renderer: shadow_resolution is {}, not {} to {}", desc.shadow_resolution,
+                                k_min_shadow_resolution, k_max_shadow_resolution);
     }
-    if (desc.limits.meshes > 1u << k_mesh_slot_bits) {
+    if (desc.limits.meshes > k_max_meshes) {
         return core::make_error(core::ErrorCode::InvalidArgument, "create_renderer: room for {} meshes, more than {}",
-                                desc.limits.meshes, 1u << k_mesh_slot_bits);
+                                desc.limits.meshes, k_max_meshes);
     }
     if (desc.frames_in_flight == 0) {
         return core::make_error(core::ErrorCode::InvalidArgument, "create_renderer: frames_in_flight is 0");
@@ -45,23 +50,11 @@ core::Result<void> validate(const RendererDesc& desc) {
 
 core::Result<FixedResources> create_fixed_resources(gpu::Device& device, const RendererDesc& desc) {
     BYTEE_TRY(validate(desc));
-    core::Result<Pipelines> pipelines = create_pipelines(device, desc);
-    if (!pipelines) {
-        return std::move(pipelines).error();
-    }
-    core::Result<Samplers> samplers = create_samplers(device);
-    if (!samplers) {
-        return std::move(samplers).error();
-    }
-    core::Result<gpu::Buffer> sky_light = create_sky_light_buffer(device);
-    if (!sky_light) {
-        return std::move(sky_light).error();
-    }
-    return FixedResources{.pipelines = std::move(*pipelines),
-                          .samplers = std::move(*samplers),
-                          .sky_light = std::move(*sky_light),
-                          .sample_count = desc.sample_count,
-                          .shadow_resolution = desc.shadow_resolution};
+    FixedResources fixed{.sample_count = desc.sample_count, .shadow_resolution = desc.shadow_resolution};
+    BYTEE_TRY(keep(fixed.pipelines, create_pipelines(device, desc)));
+    BYTEE_TRY(keep(fixed.samplers, create_samplers(device)));
+    BYTEE_TRY(keep(fixed.sky_light, create_sky_light_buffer(device)));
+    return fixed;
 }
 
 } // namespace bytee::render::detail

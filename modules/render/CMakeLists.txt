@@ -12,6 +12,7 @@ add_library(bytee_render STATIC
     src/cascades.cpp
     src/color.cpp
     src/culling.cpp
+    src/default_textures.cpp
     src/draw_list.cpp
     src/explain.cpp
     src/file.cpp
@@ -26,6 +27,7 @@ add_library(bytee_render STATIC
     src/mesh_data.cpp
     src/mesh_pipelines.cpp
     src/mesh_recorder.cpp
+    src/mesh_upload.cpp
     src/packed_mesh.cpp
     src/picture.cpp
     src/pipelines.cpp
@@ -38,13 +40,13 @@ add_library(bytee_render STATIC
     src/scene_items.cpp
     src/scene_pass.cpp
     src/shadow_pass.cpp
+    src/shapes.cpp
     src/skin_pass.cpp
     src/skinned_vertices.cpp
     src/skinning.cpp
     src/sky_cube.cpp
     src/sky_light_pass.cpp
     src/static_group.cpp
-    src/shapes.cpp
     src/texture_upload.cpp
     src/tone_map_pass.cpp
     src/upload_buffer.cpp

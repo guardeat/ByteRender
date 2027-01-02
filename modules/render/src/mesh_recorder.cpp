@@ -2,7 +2,6 @@
 
 #include "gpu_types.hpp"
 
-#include <cstddef>
 #include <optional>
 
 namespace bytee::render::detail {

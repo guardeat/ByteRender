@@ -82,6 +82,8 @@ TEST_CASE_FIXTURE(StaticGroupsFixture, "Removed groups, meshes and materials") {
         frame.add(group);
         return center(draw(camera));
     };
+    begin_frame();
+    const Rgba8 nothing = center(draw(camera));
     const Rgba8 lit_green = picture();
     CHECK(lit_green.g > 2 * lit_green.r);
 
@@ -93,11 +95,11 @@ TEST_CASE_FIXTURE(StaticGroupsFixture, "Removed groups, meshes and materials") {
 
     SUBCASE("without its mesh it draws nothing") {
         assets.remove(box);
-        CHECK(picture().r != grey.r);
+        CHECK(picture() == nothing);
     }
     SUBCASE("a removed group is not drawn, and gives its materials back") {
         assets.remove(group);
-        CHECK(picture().r != grey.r);
+        CHECK(picture() == nothing);
         begin_frame();
         frame.add({.mesh = box, .material = red});
         CHECK(center(draw(camera)).r > 100);
@@ -108,6 +110,10 @@ TEST_CASE_FIXTURE(StaticGroupsFixture, "Groups that make no sense are refused") 
     CHECK_FALSE(assets.add_static_group({}).has_value());
     const std::array no_mesh{render::Object{}};
     CHECK_FALSE(assets.add_static_group(no_mesh).has_value());
+    const std::array removed_material{render::Object{.mesh = box, .material = green}};
+    CHECK(assets.add_static_group(removed_material).has_value());
+    assets.remove(green);
+    CHECK_FALSE(assets.add_static_group(removed_material).has_value());
     const std::array not_finite{render::Object{
         .mesh = box, .transform = {.translation = {std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f}}}};
     CHECK_FALSE(assets.add_static_group(not_finite).has_value());

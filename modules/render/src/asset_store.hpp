@@ -2,11 +2,12 @@
 
 #include "geometry_store.hpp"
 #include "material_table.hpp"
+#include "mesh_upload.hpp"
 #include "packed_mesh.hpp"
 #include "retire_queue.hpp"
-#include "skinning.hpp"
 #include "sky_cube.hpp"
 #include "static_group.hpp"
+#include "texture_table.hpp"
 
 #include <bytee/core/pool.hpp>
 #include <bytee/core/result.hpp>
@@ -23,30 +24,17 @@
 
 namespace bytee::render::detail {
 
-struct MeshSkin {
-    gpu::Buffer vertices;
-    std::uint64_t address = 0;
-    JointBounds joint_bounds;
-};
-
-struct Mesh {
-    GeometryRange geometry;
-    Sphere bounds;                // as it was added
-    std::optional<MeshSkin> skin; // none: it cannot be posed
-};
-
 // What is behind Assets. The mutex guards the tables; data is prepared and uploaded without it, so loading never keeps
 // a drawing thread waiting for longer than a table entry takes.
 class AssetStore {
 private:
     gpu::Device& device_;
     std::uint32_t frames_in_flight_;
-    DefaultTextures default_textures_;
 
     mutable std::mutex mutex_;
     core::Pool<std::optional<Mesh>, MeshTag> meshes_; // none: reserved
     GeometryStore geometry_;
-    TexturePool textures_; // without a handle: reserved
+    TextureTable textures_;
     core::Pool<gpu::Texture, SkyTextureTag> sky_textures_;
     MaterialTable materials_;
     RetireQueue<GeometryRange> retired_geometry_;
@@ -76,8 +64,7 @@ public:
             return store_.static_groups_.try_get(id);
         }
         [[nodiscard]] const gpu::Texture* texture(TextureId id) const noexcept { // nullptr: none, or not yet
-            const gpu::Texture* texture = store_.textures_.try_get(id);
-            return texture != nullptr && texture->handle().is_valid() ? texture : nullptr;
+            return find_texture(store_.textures_, id);
         }
         [[nodiscard]] const gpu::Texture* sky_texture(SkyTextureId id) const noexcept {
             return store_.sky_textures_.try_get(id);
@@ -112,6 +99,8 @@ public:
 
     // The GPU is done with the draw `frames_in_flight` before this one: frees what only that one used.
     void begin_draw();
+    // The draw that has begun failed: the GPU will never see it, so it does not count.
+    void cancel_draw();
 
 private:
     [[nodiscard]] const Mesh* find_mesh(MeshId id) const noexcept; // the caller holds the lock
@@ -119,9 +108,11 @@ private:
     [[nodiscard]] core::Result<Mesh> upload_mesh(const PackedMesh& mesh);
     [[nodiscard]] core::Result<GeometryRange> allocate_geometry(std::uint32_t vertices, std::uint32_t indices);
     void free_geometry(const GeometryRange& range);
-    void release_materials(std::span<const StaticItem> items);
-    // Regions and items; nothing on the GPU yet, and no materials either.
-    [[nodiscard]] core::Result<StaticGroup> prepare_static_group(std::span<const Object> objects) const;
+    // Checks the objects, too.
+    [[nodiscard]] core::Result<std::vector<PlacedObject>> place_objects(std::span<const Object> objects) const;
+    // The slots of its materials are written into a group's instances, so they stay until it gives them back.
+    void take_materials(StaticGroup& group);
+    void release_materials(const StaticGroup& group); // the caller holds the lock
     // All that the material names exists (the caller holds the lock).
     [[nodiscard]] core::Result<void> check_references(const MaterialDesc& desc) const;
 };

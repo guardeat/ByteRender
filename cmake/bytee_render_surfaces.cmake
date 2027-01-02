@@ -3,9 +3,11 @@
 #   bytee_render_add_surface(my_game water FUNCTION shaders/water.glsl VERTEX_FUNCTION shaders/waves.glsl)
 #   #include "water.surface.hpp"   ->   surfaces::water   (a bytee::render::Surface)
 #
-# FUNCTION decides what the material looks like, VERTEX_FUNCTION moves the vertices of its meshes; one of them is enough.
-# modules/render/shaders/surface.glsl and surface_vertex.glsl say what the files contain. Paths are relative to the calling
-# CMakeLists.txt. Pass a NAMESPACE (default: surfaces) when targets with surfaces of the same name are linked together.
+# FUNCTION decides what the material looks like, VERTEX_FUNCTION moves the vertices of its meshes; one of them is
+# enough.
+# modules/render/shaders/surface.glsl and surface_vertex.glsl say what the files contain. Paths are relative to the
+# calling CMakeLists.txt. Pass a NAMESPACE (default: surfaces) when targets with surfaces of the same name are linked
+# together.
 
 set(BYTEE_RENDER_SURFACE_TEMPLATES "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "")
 
@@ -25,6 +27,10 @@ function(bytee_render_add_surface target name)
         message(FATAL_ERROR
             "bytee_render_add_surface(<target> <name> [FUNCTION <file>] [VERTEX_FUNCTION <file>] [NAMESPACE <name>])"
         )
+    endif()
+    string(MAKE_C_IDENTIFIER "${name}" identifier)
+    if(NOT identifier STREQUAL name)
+        message(FATAL_ERROR "bytee_render_add_surface: '${name}' is not a name C++ allows")
     endif()
     if(NOT arg_NAMESPACE)
         set(arg_NAMESPACE surfaces)

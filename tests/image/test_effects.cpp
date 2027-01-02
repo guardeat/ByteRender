@@ -63,7 +63,6 @@ TEST_CASE_FIXTURE(EffectsFixture, "Effects follow each other in their order") {
 }
 
 TEST_CASE_FIXTURE(EffectsFixture, "Effects know how far everything is") {
-    add_square(0.0f);
     first.per_distance = 0.1f;
     const std::array effects{render::Effect{first}};
     for (const std::uint32_t sample_count : {1u, 4u}) {
@@ -113,4 +112,7 @@ TEST_CASE_FIXTURE(EffectsFixture, "What is wrong with an effect is said") {
     CHECK(code_of(first) == core::ErrorCode::InvalidArgument);
     FailingEffect failing;
     CHECK(code_of(failing) == core::ErrorCode::OutOfMemory);
+    CHECK(renderer.report().views.empty()); // not those of an earlier draw
+    frame.background = {0.3f, 0.3f, 0.3f};
+    CHECK(center(draw(camera)).g > 100); // and the next draw is as good as any
 }

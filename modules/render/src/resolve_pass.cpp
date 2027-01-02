@@ -1,5 +1,7 @@
 #include "resolve_pass.hpp"
 
+#include "fullscreen.hpp"
+
 #include <bytee/render/effect.hpp>
 
 #include <cstdint>
@@ -29,13 +31,12 @@ void ResolvePass::setup(gpu::graph::PassBuilder& builder) {
 }
 
 void ResolvePass::execute(gpu::graph::PassContext& context) {
-    context.commands().bind_pipeline(pipeline);
-    context.commands().push_constants(PushConstants{.light = gpu::bindless_index(context.texture(source_light)),
-                                                    .depth = gpu::bindless_index(context.texture(source_depth)),
-                                                    .sample_count = context.desc(source_light).sample_count,
-                                                    .exposure = exposure,
-                                                    .z_near = z_near});
-    context.commands().draw(3);
+    draw_fullscreen(context.commands(), pipeline,
+                    PushConstants{.light = gpu::bindless_index(context.texture(source_light)),
+                                  .depth = gpu::bindless_index(context.texture(source_depth)),
+                                  .sample_count = context.desc(source_light).sample_count,
+                                  .exposure = exposure,
+                                  .z_near = z_near});
 }
 
 } // namespace bytee::render::detail

@@ -6,23 +6,16 @@ namespace bytee::render::detail {
 
 core::Result<std::uint64_t> FrameBuffers::write_materials(gpu::Device& device, const MaterialTable& materials) {
     if (materials_version_ != materials.version()) {
-        core::Result<std::uint64_t> address =
-            materials_.write(device, "materials", std::span{materials.gpu_materials()});
-        if (!address) {
-            return address;
-        }
-        materials_address_ = *address;
+        BYTEE_TRY(
+            keep(materials_address_, materials_.write(device, "materials", std::span{materials.gpu_materials()})));
         materials_version_ = materials.version();
     }
     return materials_address_;
 }
 
 core::Result<std::uint64_t> FrameBuffers::write_instances(gpu::Device& device, VisibleScene& scene) {
-    core::Result<std::uint64_t> instances = instances_.write(device, "instances", scene.instances());
-    if (!instances) {
-        return instances;
-    }
-    scene.instance_lists()[k_frame_instances] = *instances;
+    BYTEE_TRY(
+        keep(scene.instance_lists()[k_frame_instances], instances_.write(device, "instances", scene.instances())));
     return instance_lists_.write(device, "instance lists", std::span<const std::uint64_t>{scene.instance_lists()});
 }
 
@@ -56,12 +49,7 @@ core::Result<void> FrameBuffers::write_lights(gpu::Device& device, std::uint32_t
 core::Result<std::uint64_t> FrameBuffers::write_view(gpu::Device& device, std::uint32_t volume, GpuView view,
                                                      const DrawList& objects) {
     VolumeBuffers& buffers = volumes_[volume];
-    core::Result<std::uint64_t> visible =
-        buffers.visible.write(device, "visible instances", objects.visible_instances());
-    if (!visible) {
-        return visible;
-    }
-    view.visible = *visible;
+    BYTEE_TRY(keep(view.visible, buffers.visible.write(device, "visible instances", objects.visible_instances())));
     return buffers.view.write(device, "view", std::span<const GpuView>{&view, 1});
 }
 

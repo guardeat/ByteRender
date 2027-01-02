@@ -25,9 +25,9 @@ while (running) {
     frame.clear();
     frame.sun = render::Sun{.direction = {-0.4f, -1.0f, -0.3f}};
     frame.add({.mesh = box, .material = gold, .transform = {.translation = {0.0f, 1.0f, 0.0f}}});
-    frame.add(render::PointLight{.position = {2.0f, 2.0f, 0.0f}, .range = 8.0f});
+    frame.add_light(render::PointLight{.position = {2.0f, 2.0f, 0.0f}, .range = 8.0f});
 
-    renderer->draw(graph, frame, {.camera = camera, .target = backbuffer});
+    if (!renderer->draw(graph, frame, {.camera = camera, .target = backbuffer})) { /* the device is lost, ... */ }
 }
 ```
 
@@ -63,7 +63,7 @@ while (running) {
   materials; `fill()` brings the data later. Until then the object is missing or the material does without its texture,
   and the report does not complain. Something removed before it was filled stays removed.
 - **The frame is a value.** It holds ids and numbers, never pointers into the game's world: the game may change its
-  world while the frame is drawn, on another thread. It can also be copied, compared, saved and drawn again (§9).
+  world while the frame is drawn, on another thread. It can also be copied, saved and drawn again (§9).
 - An object is `{mesh, material (none: plain grey), transform, tint, tag}`. The tag is 64 bits of the caller's (an
   `ecs::Entity` fits); reports name objects by it.
 - The camera is not part of the frame: one frame can be drawn from several (`draw` takes a list of views: split screen,
@@ -191,7 +191,8 @@ render::save_capture("wrong.capture", assets, frame, views);      // from the ru
 const auto capture = render::load_capture(assets, "wrong.capture");   // elsewhere: capture->frame, capture->views
 ```
 The file holds what the GPU has, not what was once given to `Assets`, so the frame looks exactly the same (tested pixel
-by pixel, in another renderer). Reading and writing go through one description of the format. It is a tool's format:
+by pixel, in another renderer). Effects are code, so they are not in it; surfaces are named, and the renderer that loads
+it must have them. Reading and writing go through one description of the format. It is a tool's format:
 each version of the library reads only its own. Broken files are refused (tested by cutting and changing them).
 
 ## 10. What ByteGPU needs first
@@ -265,9 +266,9 @@ auto material = renderer->assets().add_material({.alpha_mode = render::AlphaMode
                                                  .surface = surfaces::shield,
                                                  .parameters = {{{0.2f, 0.7f, 1.0f, 0.0f}}}});
 ```
-`create_renderer()` makes their pipelines, nine per surface and six for shadows, so the rule "no pipeline later" holds. A
-surface is named by what it is called, so a material from a file can name it, too (`SurfaceId{"shield"}`), and captures
-do.
+`create_renderer()` makes their pipelines, nine per surface and six for shadows, so the rule "no pipeline later" holds.
+A surface is named by what it is called, so a material from a file can name it, too (`SurfaceId{"shield"}`), and
+captures do.
 
 **Moving vertices**: a surface may also have a function for where each vertex goes: waves, flags, grass in the wind,
 engines that shiver. Either function can be left out; both read the same parameters and the same time.
@@ -283,9 +284,9 @@ bytee_render_add_surface(my_game sea FUNCTION sea.glsl VERTEX_FUNCTION sea_verte
 ```cpp
 assets.add_material({.surface = surfaces::sea, .max_offset = 0.2f});
 ```
-The same function moves the shadow. `max_offset` says how far vertices go at most: objects count as so much larger when it
-is decided what is in view. It is a limit, not a promise: the shader holds vertices back at it, so nothing ever vanishes
-because a function went farther than was said. Forgetting it is an error, not a picture without waves. A mesh bends only
+The same function moves the shadow. `max_offset` says how far vertices go at most: objects count as so much larger when
+it is decided what is in view. It is a limit, not a promise: the shader holds vertices back at it, so nothing ever
+vanishes because a function went farther than was said. Forgetting it is an error, not a picture without waves. A mesh bends only
 where it has vertices: `make_plane(size, cells)`.
 
 What the CPU must know of it (the height of a wave under a boat) it computes itself, with the same formula; sample

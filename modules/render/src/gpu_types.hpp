@@ -1,6 +1,7 @@
 #pragma once
 
-// Data the shaders read, as they read it: shaders/scene.glsl declares the same structs (scalar layout).
+// Data the shaders read, as they read it. They declare the same structs (scalar layout): shaders/scene.glsl, those of
+// vertices vertex_types.glsl, of the sky sky_types.glsl, of skinning skin.comp.
 
 #include <bytee/math/mat.hpp>
 #include <bytee/math/transform.hpp>
@@ -76,7 +77,7 @@ static_assert(sizeof(GpuCascade) == 76);
 
 enum class SkyKind : std::uint32_t { Plain, Air, Texture }; // k_sky_... in the shaders
 
-struct GpuSky { // shaders/sky_types.glsl
+struct GpuSky {
     math::Vec3 color;
     float intensity = 1.0f;
     math::Vec3 to_sun;
@@ -90,7 +91,7 @@ static_assert(sizeof(GpuSky) == 56);
 
 inline constexpr std::uint64_t k_sky_light_size = 11 * sizeof(math::Vec3); // SkyLight, which only the GPU knows
 
-// What the shaders know about a picture. For a shadow map, only how to place what it shows.
+// What the shaders know about a picture. Shadow maps need no lights and no sky.
 struct GpuView {
     math::Mat4 view_projection;
     std::uint64_t visible = 0; // device addresses
@@ -111,6 +112,7 @@ struct GpuView {
     std::uint32_t sample_count = 0;
     float time = 0.0f;
 };
+static_assert(sizeof(GpuView) == 176);
 
 struct GpuDraw { // push constants
     std::uint64_t view = 0;
@@ -119,6 +121,7 @@ struct GpuDraw { // push constants
     std::uint32_t shadow_map = 0; // bindless index
     std::uint32_t padding = 0;
 };
+static_assert(sizeof(GpuDraw) == 32);
 
 [[nodiscard]] std::uint32_t pack_direction(math::Vec3 direction) noexcept; // unit length
 [[nodiscard]] std::uint32_t pack_tangent(math::Vec4 tangent) noexcept;     // w: 1 or -1

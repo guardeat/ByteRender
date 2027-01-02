@@ -1,5 +1,7 @@
 #include "scene_pass.hpp"
 
+#include "fullscreen.hpp"
+
 namespace bytee::render::detail {
 
 void ScenePass::setup(gpu::graph::PassBuilder& builder) {
@@ -23,9 +25,7 @@ void ScenePass::execute(gpu::graph::PassContext& context) {
     const std::uint32_t shadows = shadow_map ? gpu::bindless_index(context.texture(*shadow_map)) : 0;
     record_meshes(context.commands(), solid, shadows);
     if (sky) { // after what hides most of it, before what it shines through
-        context.commands().bind_pipeline(sky->pipeline);
-        context.commands().push_constants(sky->draw);
-        context.commands().draw(3);
+        draw_fullscreen(context.commands(), sky->pipeline, sky->draw);
     }
     record_meshes(context.commands(), transparent, shadows);
 }

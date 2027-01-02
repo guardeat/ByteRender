@@ -61,7 +61,7 @@ private:
     std::uint64_t frame_ = 0;
 
 public:
-    void begin_frame(std::size_t object_count); // of all that can be added
+    void begin_frame();
     // Items for the caller to write, all of them and on any threads, before find_batches().
     [[nodiscard]] std::span<SceneItem> add(std::size_t count);
     // `geometry_of(item)` is asked once per batch, not per item.

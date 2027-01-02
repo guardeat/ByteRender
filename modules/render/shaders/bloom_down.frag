@@ -6,7 +6,7 @@
 layout(location = 0) out vec4 out_light;
 
 vec3 light_at(vec2 uv, vec2 offset) {
-    return bytee_sample_2d_lod(pc.coarse, pc.bilinear, uv + offset * pc.texel, 0.0).rgb;
+    return bytee_sample_2d_lod(pc.source, pc.bilinear, uv + offset * pc.texel, 0.0).rgb;
 }
 
 // Half as large. Five overlapping squares of 2 x 2 texels: small things do not flicker when they move. After Jimenez,

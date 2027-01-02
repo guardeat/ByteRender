@@ -56,8 +56,8 @@ private:
             return;
         }
         ids_.of<MaterialId>().add(object.material);
-        for (const TextureId texture : {material->base_color_texture, material->metallic_roughness_texture,
-                                        material->normal_texture, material->emissive_texture}) {
+        for (const auto member : k_material_textures) {
+            const TextureId texture = material->*member;
             if (assets_.texture(texture) != nullptr) {
                 ids_.of<TextureId>().add(texture);
             }

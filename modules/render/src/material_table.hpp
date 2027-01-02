@@ -1,26 +1,25 @@
 #pragma once
 
+#include "default_textures.hpp"
 #include "gpu_types.hpp"
 #include "mesh_draw.hpp"
+#include "texture_table.hpp"
 
 #include <bytee/core/pool.hpp>
 #include <bytee/core/result.hpp>
-#include <bytee/gpu/handles.hpp>
 #include <bytee/render/ids.hpp>
 #include <bytee/render/material.hpp>
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
 namespace bytee::render::detail {
 
-using TexturePool = core::Pool<gpu::Texture, TextureTag>;
-
-// Stand in for textures a material does not have.
-struct DefaultTextures {
-    gpu::Texture white;
-    gpu::Texture flat_normal;
-};
+// Every texture a material can have.
+inline constexpr std::array k_material_textures{&MaterialDesc::base_color_texture,
+                                                &MaterialDesc::metallic_roughness_texture,
+                                                &MaterialDesc::normal_texture, &MaterialDesc::emissive_texture};
 
 [[nodiscard]] core::Result<void> validate(const MaterialDesc& desc);
 
@@ -47,6 +46,7 @@ private:
         SurfaceTraits surface;
     };
 
+    DefaultTextures default_textures_;
     std::vector<KnownSurface> surfaces_; // the renderer's, by MeshVariant::surface - 1
     core::Pool<Material, MaterialTag> materials_;
     std::vector<GpuMaterial> gpu_materials_; // by slot
@@ -55,16 +55,15 @@ private:
     std::uint64_t version_ = 1; // changes with every change
 
 public:
-    MaterialTable(std::uint32_t capacity, std::vector<KnownSurface> surfaces, const DefaultTextures& defaults);
+    MaterialTable(std::uint32_t capacity, std::vector<KnownSurface> surfaces, DefaultTextures default_textures);
 
-    [[nodiscard]] MaterialId add(const MaterialDesc& desc, const TexturePool& textures,
-                                 const DefaultTextures& defaults); // invalid: the table is full
-    void set(MaterialId id, const MaterialDesc& desc, const TexturePool& textures, const DefaultTextures& defaults);
+    [[nodiscard]] MaterialId add(const MaterialDesc& desc, const TextureTable& textures); // invalid: the table is full
+    void set(MaterialId id, const MaterialDesc& desc, const TextureTable& textures);
     void remove(MaterialId id);
     // Its data has arrived: tells the materials that use it.
-    void update_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults);
+    void update_texture(TextureId texture, const TextureTable& textures);
     // Materials that used the texture do without it from now on.
-    void forget_texture(TextureId texture, const TexturePool& textures, const DefaultTextures& defaults);
+    void forget_texture(TextureId texture, const TextureTable& textures);
 
     // The material's surface exists and gets what it needs.
     [[nodiscard]] core::Result<void> check_surface(const MaterialDesc& desc) const;
@@ -79,6 +78,7 @@ public:
     [[nodiscard]] std::uint64_t version() const noexcept { return version_; }
 
 private:
+    [[nodiscard]] GpuMaterial to_gpu(const MaterialDesc& desc, const TextureTable& textures) const noexcept;
     [[nodiscard]] SurfaceTraits traits_of(const MaterialDesc& desc) const noexcept;
     [[nodiscard]] std::uint32_t take_slot();
     void free_slot_if_unused(std::uint32_t slot);

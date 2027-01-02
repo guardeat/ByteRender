@@ -1,5 +1,7 @@
 #include "tone_map_pass.hpp"
 
+#include "fullscreen.hpp"
+
 #include <cstdint>
 
 namespace bytee::render::detail {
@@ -22,12 +24,11 @@ void ToneMapPass::setup(gpu::graph::PassBuilder& builder) {
 }
 
 void ToneMapPass::execute(gpu::graph::PassContext& context) {
-    context.commands().bind_pipeline(pipeline);
-    context.commands().push_constants(PushConstants{.source = gpu::bindless_index(context.texture(source)),
-                                                    .sample_count = context.desc(source).sample_count,
-                                                    .exposure = exposure,
-                                                    .encode_srgb = target_encodes_ ? 0u : 1u});
-    context.commands().draw(3);
+    draw_fullscreen(context.commands(), pipeline,
+                    PushConstants{.source = gpu::bindless_index(context.texture(source)),
+                                  .sample_count = context.desc(source).sample_count,
+                                  .exposure = exposure,
+                                  .encode_srgb = target_encodes_ ? 0u : 1u});
 }
 
 } // namespace bytee::render::detail

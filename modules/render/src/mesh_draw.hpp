@@ -15,7 +15,9 @@ enum class DrawnSides : std::uint8_t { Front, Back, Both };
 
 inline constexpr std::uint32_t k_plain_surface = 0; // the library's own; the renderer's Surfaces follow
 
-inline constexpr std::size_t k_variants_per_surface = 9; // 3 alpha modes, 3 kinds of sides
+inline constexpr std::size_t k_alpha_modes = 3;
+inline constexpr std::size_t k_drawn_sides = 3;
+inline constexpr std::size_t k_variants_per_surface = k_alpha_modes * k_drawn_sides;
 
 // Meshes that need another pipeline.
 struct MeshVariant {
@@ -24,7 +26,7 @@ struct MeshVariant {
     std::uint32_t surface = k_plain_surface; // place in the renderer's list
 
     [[nodiscard]] constexpr std::size_t index() const noexcept {
-        return std::size_t{surface} * k_variants_per_surface + static_cast<std::size_t>(alpha) * 3 +
+        return std::size_t{surface} * k_variants_per_surface + static_cast<std::size_t>(alpha) * k_drawn_sides +
                static_cast<std::size_t>(sides);
     }
     friend constexpr bool operator==(const MeshVariant&, const MeshVariant&) noexcept = default;
@@ -32,8 +34,8 @@ struct MeshVariant {
 
 // The variant with this index().
 [[nodiscard]] constexpr MeshVariant variant_at(std::size_t index) noexcept {
-    return {.alpha = static_cast<AlphaMode>(index % k_variants_per_surface / 3),
-            .sides = static_cast<DrawnSides>(index % 3),
+    return {.alpha = static_cast<AlphaMode>(index % k_variants_per_surface / k_drawn_sides),
+            .sides = static_cast<DrawnSides>(index % k_drawn_sides),
             .surface = static_cast<std::uint32_t>(index / k_variants_per_surface)};
 }
 
@@ -77,7 +79,7 @@ struct MeshGeometry {
     std::uint32_t first_vertex = 0;
 };
 
-// One draw command: every visible object of one mesh.
+// One draw command: visible objects of one batch.
 struct MeshDraw {
     MeshGeometry geometry;
     MeshVariant variant;

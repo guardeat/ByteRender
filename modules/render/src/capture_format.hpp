@@ -193,7 +193,7 @@ void exchange(Stream_& stream, Sky& sky) {
 template <class Stream_>
 void exchange(Stream_& stream, CaptureView& view) {
     stream.value(view.camera);
-    stream.value(view.picture);
+    stream.value(view.picture_size);
 }
 
 template <class Stream_>

@@ -35,8 +35,6 @@ public:
                 count, range_size, [=](std::size_t begin, std::size_t end) { body(function, begin, end); });
         }) {}
 
-    [[nodiscard]] bool has_threads() const noexcept { return run_ != nullptr; }
-
     template <std::invocable<std::size_t, std::size_t> Function_>
     void operator()(std::size_t count, std::size_t range_size, Function_ function) const {
         if (run_ == nullptr || count <= range_size) {

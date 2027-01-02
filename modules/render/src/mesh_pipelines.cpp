@@ -13,12 +13,17 @@
 #include "shadow_pass.hpp"
 
 #include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
 
 namespace bytee::render::detail {
 
 namespace {
 
 using Shader = std::span<const std::uint32_t>;
+
+constexpr gpu::DepthBias k_shadow_bias{.constant = 8.0f, .slope = 2.0f}; // lit surfaces do not shadow themselves
 
 // What a surface is drawn with.
 struct SurfaceShaders {
@@ -91,7 +96,7 @@ core::Result<gpu::GraphicsPipeline> create_shadow_pipeline(gpu::Device& device, 
          .fragment = {.spirv = masked ? shaders.masked_shadow : Shader{}},
          .depth_format = k_shadow_format,
          .cull = cull_mode(variant.sides),
-         .depth = {.test = true, .write = true, .bias = {.constant = 8.0f, .slope = 2.0f}, .clamp = true},
+         .depth = {.test = true, .write = true, .bias = k_shadow_bias, .clamp = true},
          .debug_name = "sun shadow"});
 }
 

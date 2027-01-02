@@ -21,8 +21,8 @@ MeshGeometry geometry_of(const Mesh& mesh, const GeometryStore& store) noexcept 
             .first_vertex = mesh.geometry.vertices.first};
 }
 
-// Not whether it is large enough: that is for single objects.
-bool any_shows(std::span<const CullVolume> volumes, const Sphere& bounds) noexcept {
+// Whether it is large enough to be seen is not asked: that is for single objects.
+bool any_reaches(std::span<const CullVolume> volumes, const Sphere& bounds) noexcept {
     return std::ranges::any_of(volumes, [&bounds](const CullVolume& volume) {
         const SphereTest test = test_sphere(volume, bounds);
         return test.in_front && test.in_view;
@@ -33,11 +33,12 @@ bool any_shows(std::span<const CullVolume> volumes, const Sphere& bounds) noexce
 
 void VisibleScene::find(const Frame& frame, std::span<const CullVolume> volumes, const AssetStore::Reader& assets,
                         std::vector<Problem>& problems, const ParallelFor& parallel_for) {
-    items_.begin_frame(frame.objects().size() + frame.skinned_objects().size());
+    items_.begin_frame();
     instance_lists_.assign(1, 0);
     add_objects(frame.objects(), assets, problems, parallel_for);
     add_skinned_objects(frame, volumes, assets, problems);
-    add_static_groups(frame, volumes, assets, problems, parallel_for);
+    const std::size_t near_item_count = find_near_regions(frame, volumes, assets, problems);
+    add_near_regions(near_item_count, assets, problems, parallel_for);
     items_.finish();
     make_draw_lists(frame, volumes, assets, parallel_for);
 }
@@ -93,33 +94,36 @@ void VisibleScene::add_skinned_objects(const Frame& frame, std::span<const CullV
             count_problem(problems, ProblemKind::InvalidTransform, object.tag);
             continue;
         }
-        if (!any_shows(volumes, item.bounds)) {
-            continue;
+        const bool is_visible = std::ranges::any_of(
+            volumes, [&item](const CullVolume& volume) { return test_sphere(volume, item.bounds).visible(); });
+        if (is_visible) {
+            items_.add_alone(item, add_skin_job(*mesh, joints, assets.geometry()));
         }
-        MeshGeometry geometry = geometry_of(*mesh, assets.geometry());
-        const std::uint32_t vertex_count = mesh->geometry.vertices.count;
-        skin_jobs_.push_back(
-            {.positions = geometry.vertices->positions + std::uint64_t{geometry.first_vertex} * sizeof(math::Vec3),
-             .attributes =
-                 geometry.vertices->attributes + std::uint64_t{geometry.first_vertex} * sizeof(GpuVertexAttributes),
-             .skin = mesh->skin->address,
-             .vertex_count = vertex_count,
-             .first_joint = static_cast<std::uint32_t>(joints_.size()),
-             .first_output = skinned_vertex_count_});
-        for (const math::Mat4& joint : joints) {
-            joints_.push_back(to_gpu(joint));
-        }
-        geometry.vertices.reset(); // the skinned ones
-        geometry.first_vertex = skinned_vertex_count_;
-        skinned_vertex_count_ += vertex_count;
-        items_.add_alone(item, geometry);
     }
 }
 
-// Whole regions first: what follows then only sees objects near what is shown.
-void VisibleScene::add_static_groups(const Frame& frame, std::span<const CullVolume> volumes,
-                                     const AssetStore::Reader& assets, std::vector<Problem>& problems,
-                                     const ParallelFor& parallel_for) {
+MeshGeometry VisibleScene::add_skin_job(const Mesh& mesh, std::span<const math::Mat4> joints,
+                                        const GeometryStore& store) {
+    MeshGeometry geometry = geometry_of(mesh, store);
+    const std::uint64_t first_vertex = geometry.first_vertex;
+    skin_jobs_.push_back({.positions = geometry.vertices->positions + first_vertex * sizeof(math::Vec3),
+                          .attributes = geometry.vertices->attributes + first_vertex * sizeof(GpuVertexAttributes),
+                          .skin = mesh.skin->address,
+                          .vertex_count = mesh.geometry.vertices.count,
+                          .first_joint = static_cast<std::uint32_t>(joints_.size()),
+                          .first_output = skinned_vertex_count_});
+    for (const math::Mat4& joint : joints) {
+        joints_.push_back(to_gpu(joint));
+    }
+    geometry.vertices.reset(); // the skinned ones
+    geometry.first_vertex = skinned_vertex_count_;
+    skinned_vertex_count_ += mesh.geometry.vertices.count;
+    return geometry;
+}
+
+// Whole regions first: what follows then only sees objects near what is shown. Returns how many.
+std::size_t VisibleScene::find_near_regions(const Frame& frame, std::span<const CullVolume> volumes,
+                                            const AssetStore::Reader& assets, std::vector<Problem>& problems) {
     near_regions_.clear();
     std::size_t item_count = 0;
     for (const StaticGroupId id : frame.static_groups()) {
@@ -136,14 +140,18 @@ void VisibleScene::add_static_groups(const Frame& frame, std::span<const CullVol
             max_offset = std::max(max_offset, assets.materials().surface(slot).max_offset);
         }
         for (const StaticRegion& region : group->regions) {
-            if (any_shows(volumes, widened(region.bounds, max_offset))) {
+            if (any_reaches(volumes, widened(region.bounds, max_offset))) {
                 near_regions_.push_back(
                     {.group = group, .list = list, .objects = region.items, .first_item = item_count});
                 item_count += region.items.count;
             }
         }
     }
+    return item_count;
+}
 
+void VisibleScene::add_near_regions(std::size_t item_count, const AssetStore::Reader& assets,
+                                    std::vector<Problem>& problems, const ParallelFor& parallel_for) {
     constexpr std::size_t k_range_size = 8; // some hundred objects
     const std::span<SceneItem> items = items_.add(item_count);
     const auto items_of = [&](const NearRegion& region) {
@@ -163,7 +171,12 @@ void VisibleScene::add_static_groups(const Frame& frame, std::span<const CullVol
         items_.find_batches(items_of(region), [&](const SceneItem& item) {
             return geometry_of(*assets.mesh(region.group->items[item.object].mesh), assets.geometry());
         });
-        for (std::uint32_t i = 0; has_problems && i < region.objects.count; ++i) {
+    }
+    if (!has_problems) {
+        return;
+    }
+    for (const NearRegion& region : near_regions_) {
+        for (std::uint32_t i = 0; i < region.objects.count; ++i) {
             const std::uint32_t object = region.objects.first + i;
             static_cast<void>(look_up(*region.group, object, region.list, assets, [&](ProblemKind kind) {
                 count_problem(problems, kind, region.group->objects[object].tag);
@@ -194,7 +207,7 @@ void VisibleScene::make_draw_lists(const Frame& frame, std::span<const CullVolum
     });
     parallel_for(lists.size(), 1, [&](std::size_t begin, std::size_t end) {
         for (std::size_t i = begin; i < end; ++i) {
-            lists[i].build(items, volumes[i]);
+            lists[i].build(items);
         }
     });
 }

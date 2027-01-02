@@ -2,7 +2,6 @@
 #include <bytee/math/scalar.hpp>
 #include <bytee/render/mesh.hpp>
 
-#include <array>
 #include <cmath>
 
 namespace bytee::render {

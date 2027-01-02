@@ -23,6 +23,8 @@ namespace bytee::render::detail {
 
 namespace {
 
+constexpr float k_anisotropy = 8.0f; // textures stay sharp when seen at a slant
+
 core::Result<gpu::GraphicsPipeline> create_tone_map_pipeline(gpu::Device& device, gpu::Format target_format) {
     return device.create_graphics_pipeline({.vertex = {.spirv = shaders::fullscreen_vert},
                                             .fragment = {.spirv = shaders::tone_map_frag},
@@ -103,7 +105,7 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, const RendererDesc
 core::Result<Samplers> create_samplers(gpu::Device& device) {
     Samplers samplers;
     // Costly on GPUs that are only software, and Mesa's (lavapipe) gets it wrong: textures come out black.
-    const float anisotropy = device.adapter().type == gpu::AdapterType::Cpu ? 1.0f : 8.0f;
+    const float anisotropy = device.adapter().type == gpu::AdapterType::Cpu ? 1.0f : k_anisotropy;
     BYTEE_TRY(
         keep(samplers.material, device.create_sampler({.max_anisotropy = anisotropy, .debug_name = "materials"})));
     BYTEE_TRY(

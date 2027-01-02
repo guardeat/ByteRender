@@ -38,8 +38,7 @@ struct SurfacesFixture : RenderFixture {
     Rgba8 look_of(const render::MaterialDesc& material) {
         frame.add({.mesh = square, .material = must(assets.add_material(material))});
         const Rgba8 color = center(draw(camera));
-        frame.clear();
-        frame.background = {};
+        clear_frame();
         return color;
     }
 };
@@ -81,7 +80,8 @@ TEST_CASE_FIXTURE(SurfacesFixture, "Surfaces may turn the normal") {
 TEST_CASE_FIXTURE(SurfacesFixture, "Surfaces know the frame's time") {
     const render::MaterialDesc pulse{.surface = surfaces::paint, .parameters = {{{}, {0.1f, 0.1f, 0.1f, 1.0f}}}};
     frame.time = 3.0f;
-    CHECK(is_near(look_of(pulse), look_of({.base_color = {}, .emissive = {0.4f, 0.4f, 0.4f}}), 1));
+    const Rgba8 pulsing = look_of(pulse); // first: it clears the frame, and its time
+    CHECK(is_near(pulsing, look_of({.base_color = {}, .emissive = {0.4f, 0.4f, 0.4f}}), 1));
 }
 
 TEST_CASE_FIXTURE(SurfacesFixture, "One mesh can have several surfaces in one frame") {
@@ -103,8 +103,7 @@ TEST_CASE_FIXTURE(SurfacesFixture, "One mesh can have several surfaces in one fr
 
 TEST_CASE_FIXTURE(SurfacesFixture, "Surfaces decide where a material is") {
     for (const render::AlphaMode alpha : {render::AlphaMode::Masked, render::AlphaMode::Transparent}) {
-        frame.clear();
-        frame.background = {};
+        clear_frame();
         frame.add({.mesh = square,
                    .material = must(assets.add_material({.base_color = {},
                                                          .emissive = {0.5f, 0.5f, 0.5f},
@@ -116,7 +115,7 @@ TEST_CASE_FIXTURE(SurfacesFixture, "Surfaces decide where a material is") {
     }
 }
 
-TEST_CASE_FIXTURE(SurfacesFixture, "and its shadow is where it is") {
+TEST_CASE_FIXTURE(SurfacesFixture, "A masked surface throws the shadow of what is there") {
     const render::MeshId floor = must(assets.add_mesh(render::make_plane({40.0f, 40.0f})));
     const render::MeshId leaf = must(assets.add_mesh(render::make_plane({4.0f, 4.0f})));
     frame.sun = render::Sun{.direction = {0.0f, -1.0f, 0.0f}};

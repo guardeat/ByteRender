@@ -5,12 +5,35 @@
 #include "threads/thread_pool.hpp"
 
 #include <array>
+#include <atomic>
+#include <cstddef>
 #include <new>
 
 namespace gpu = bytee::gpu;
 namespace render = bytee::render;
 using bytee::render::tests::RenderFixture;
 using bytee::tests::allocations_of;
+
+namespace {
+
+// Threads that count what the loops allocate on them: the counter only knows the thread it is asked on.
+class CountingThreads {
+private:
+    render::tests::ThreadPool threads_{2};
+    std::atomic<std::size_t> allocations_ = 0;
+
+public:
+    template <class Function_>
+    void parallel_for(std::size_t count, std::size_t range_size, Function_ function) {
+        threads_.parallel_for(count, range_size, [&](std::size_t begin, std::size_t end) {
+            allocations_ += allocations_of([&] { function(begin, end); });
+        });
+    }
+    // Since the last time.
+    [[nodiscard]] std::size_t take_allocations() noexcept { return allocations_.exchange(0); }
+};
+
+} // namespace
 
 TEST_CASE("The counter counts") {
     // Called by name: the compiler may leave out what a new expression allocates.
@@ -29,9 +52,10 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
     const render::MeshId skinned = must(assets.add_mesh(posable));
     const render::StaticGroupId group = must(assets.add_static_group(std::array{render::Object{.mesh = box}}));
     const std::array<bytee::math::Mat4, 1> pose{};
-    render::tests::ThreadPool threads{2};
+    CountingThreads threads;
     std::size_t in_frame = 0;
     std::size_t in_draw = 0;
+    std::size_t in_loops = 0;
     for (int round = 0; round < 8; ++round) {
         const bool settled = round >= 4;
         const std::size_t filling = allocations_of([&] {
@@ -57,8 +81,11 @@ TEST_CASE_FIXTURE(RenderFixture, "Frames allocate nothing once sizes have settle
         REQUIRE(graph.execute().has_value());
         in_frame += settled ? filling : 0;
         in_draw += settled ? drawing : 0;
+        const std::size_t looping = threads.take_allocations();
+        in_loops += settled ? looping : 0;
     }
     CHECK(in_frame == 0);
     CHECK(in_draw == 0);
+    CHECK(in_loops == 0);
     REQUIRE(device.wait_idle().has_value());
 }
