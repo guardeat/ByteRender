@@ -129,15 +129,15 @@ materials every frame, so `set_material()` may change the alpha mode of what is 
   the benchmark shows the CPU pass to be the limit.
 
 Measured (`bytee_render_benchmarks [--threads N]`, Apple M5 Pro): `draw()` with the sun's four shadow maps, about a
-tenth of the objects in view. Target: 100,000 moving objects in about 1 ms.
+tenth of the objects in view; the calling thread is one of the threads. Target: 100,000 moving objects in about 1 ms.
 
 | Objects, of 100 meshes | 1 thread | 4 threads | 8 threads |
 |---|---|---|---|
-| 10,000 moving | 0.11 ms | 0.08 ms | 0.11 ms |
-| 100,000 moving | 1.2 ms | 0.57 ms | 0.51 ms |
-| 100,000 moving, 10,000 lights | 1.3 ms | 0.65 ms | 0.59 ms |
-| 100,000 static | 0.31 ms | 0.22 ms | 0.21 ms |
-| 1,000,000 static | 2.8 ms | 1.5 ms | 1.3 ms |
+| 10,000 moving | 0.12 ms | 0.09 ms | 0.13 ms |
+| 100,000 moving | 1.2 ms | 0.62 ms | 0.55 ms |
+| 100,000 moving, 10,000 lights | 1.3 ms | 0.68 ms | 0.63 ms |
+| 100,000 static | 0.32 ms | 0.23 ms | 0.22 ms |
+| 1,000,000 static | 2.9 ms | 1.6 ms | 1.4 ms |
 
 Filling the frame with 100,000 objects takes 0.2 ms more, recording the draw commands 0.01 ms. The GPU needs 0.7 to 0.9
 ms for the picture (1920 x 1080, 4 samples per pixel).
@@ -166,10 +166,10 @@ const auto model = render::gltf::load_model(assets, "lantern.glb");   // or an e
 render::gltf::add_model(frame, *model, placement);
 ```
 A model is plain data: parts (mesh, material, transform), skins, a box around it, and what of the file the renderer does
-not have (`left_out`): nothing is dropped silently. Extensions a file demands and we do not know,
-and meshes stored in a way we do not read, are an error. Skinned
-parts are shown in their rest pose; to animate them, give their joint matrices to `Frame::add`. A transform that would
-shear, which `math::Transform` cannot express, is applied to the vertices instead.
+not have (`left_out`): nothing is dropped silently. Extensions a file demands and we do not know, and meshes stored in a
+way we do not read, are an error. Skinned parts are shown in their rest pose; to animate them, give their joint matrices
+to `Frame::add`. A transform that would shear, which `math::Transform` cannot express, is applied to the vertices
+instead.
 
 ## 8. Why is it not visible?
 The most common question in graphics gets an answer:
