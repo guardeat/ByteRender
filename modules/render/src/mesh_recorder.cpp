@@ -20,14 +20,20 @@ void record_meshes(gpu::CommandList& commands, const MeshCommands& meshes, std::
     const MeshGeometry* bound_buffers = nullptr;
     for (const MeshDraw& draw : meshes.draws) {
         const MeshGeometry& geometry = draw.geometry;
-        if (bound_variant != draw.variant) {
+        const bool new_pipeline = bound_variant != draw.variant;
+        const bool new_buffers = bound_buffers == nullptr || !share_buffers(*bound_buffers, geometry);
+        if (new_pipeline) {
             bound_variant = draw.variant;
             commands.bind_pipeline(meshes.pipelines[draw.variant.index()]);
         }
-        if (bound_buffers == nullptr || !share_buffers(*bound_buffers, geometry)) {
+        if (new_buffers) {
             bound_buffers = &geometry;
-            const VertexSource vertices = geometry.vertices.value_or(meshes.skinned_vertices);
             commands.bind_index_buffer(geometry.indices, 0, gpu::IndexType::Uint32);
+        }
+        if (new_buffers || new_pipeline) {
+            // Vulkan keeps constants from one pipeline to the next, but Mesa's lavapipe loses them for the fragment
+            // shader when the pipeline before had none: opaque shadows, then masked ones.
+            const VertexSource vertices = geometry.vertices.value_or(meshes.skinned_vertices);
             commands.push_constants(GpuDraw{.view = meshes.view,
                                             .positions = vertices.positions,
                                             .attributes = vertices.attributes,
