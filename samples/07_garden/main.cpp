@@ -2,6 +2,7 @@
 // materials.
 
 #include "loading.hpp"
+#include "painting.hpp"
 #include "sample.hpp"
 
 #include <bytee/math/scalar.hpp>
@@ -25,29 +26,24 @@ namespace {
 constexpr std::uint32_t k_texels = 128;
 constexpr int k_leaf_count = 4000;
 constexpr float k_crown_radius = 1.6f;
+constexpr std::array<std::uint32_t, 5> k_glass_colors{0xE8503C, 0xF0B432, 0x46B464, 0x3C8CDC, 0x9650C8};
 
-using Rgba = std::array<std::uint8_t, 4>;
+using bytee::samples::Rgba;
 
 // A pointed oval with a lighter vein; alpha 0 around it.
 std::vector<Rgba> paint_leaf() {
-    std::vector<Rgba> pixels;
-    for (std::uint32_t y = 0; y < k_texels; ++y) {
-        for (std::uint32_t x = 0; x < k_texels; ++x) {
-            const float u = (static_cast<float>(x) + 0.5f) / k_texels * 2.0f - 1.0f;
-            const float v = (static_cast<float>(y) + 0.5f) / k_texels;
-            const float width = 0.6f * std::sin(v * math::k_pi);
-            const std::uint8_t alpha = std::abs(u) < width ? 255 : 0;
-            pixels.push_back(std::abs(u) < 0.04f ? Rgba{0xB4, 0xC8, 0x6E, alpha} : Rgba{0x5A, 0x96, 0x37, alpha});
-        }
-    }
-    return pixels;
+    return bytee::samples::paint(k_texels, [](float u, float v) {
+        const float from_middle = std::abs(u * 2.0f - 1.0f);
+        const std::uint8_t alpha = from_middle < 0.6f * std::sin(v * math::k_pi) ? 255 : 0;
+        return from_middle < 0.04f ? Rgba{0xB4, 0xC8, 0x6E, alpha} : Rgba{0x5A, 0x96, 0x37, alpha};
+    });
 }
 
 class GardenScene final : public bytee::samples::Scene {
 private:
     render::StaticGroupId tree_;
     render::MeshId pane_;
-    std::array<render::MaterialId, 5> glass_;
+    std::array<render::MaterialId, k_glass_colors.size()> glass_;
     float time_ = 0.0f;
 
 public:
@@ -62,9 +58,8 @@ public:
                                                          .two_sided = true});
         const render::MaterialId grass = loader.material({.base_color = render::srgb(0x7C8F5A), .roughness = 0.95f});
         const render::MaterialId bark = loader.material({.base_color = render::srgb(0x6B4F3A), .roughness = 0.9f});
-        const std::array colors{0xE8503C, 0xF0B432, 0x46B464, 0x3C8CDC, 0x9650C8};
         for (std::size_t i = 0; i < glass_.size(); ++i) {
-            glass_[i] = loader.material({.base_color = render::srgb(static_cast<std::uint32_t>(colors[i])),
+            glass_[i] = loader.material({.base_color = render::srgb(k_glass_colors[i]),
                                          .roughness = 0.05f,
                                          .alpha_mode = render::AlphaMode::Transparent,
                                          .opacity = 0.45f});
@@ -75,13 +70,8 @@ public:
         objects.push_back({.mesh = loader.mesh(render::make_box({0.12f, 1.0f, 0.12f})),
                            .material = bark,
                            .transform = {.translation = {0.0f, 1.0f, 0.0f}}});
-        BYTEE_TRY(std::move(loader).result());
-        core::Result<render::StaticGroupId> tree = assets.add_static_group(objects);
-        if (!tree) {
-            return std::move(tree).error();
-        }
-        tree_ = *tree;
-        return {};
+        tree_ = loader.static_group(objects);
+        return std::move(loader).result();
     }
 
     render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {

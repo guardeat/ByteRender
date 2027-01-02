@@ -37,7 +37,6 @@ public:
         const render::MeshId ground = loader.mesh(render::make_plane({200.0f, 200.0f}));
         const render::MaterialId stone = loader.material({.base_color = render::srgb(0xC9B79A), .roughness = 0.9f});
         const render::MaterialId earth = loader.material({.base_color = render::srgb(0x5F6B4A), .roughness = 1.0f});
-        BYTEE_TRY(std::move(loader).result());
 
         std::vector<render::Object> objects{{.mesh = ground, .material = earth}};
         for (int i = 0; i < 16; ++i) {
@@ -47,12 +46,8 @@ public:
                 objects.push_back({.mesh = beam, .material = stone, .transform = {.translation = {x, 5.2f, z - 2.5f}}});
             }
         }
-        core::Result<render::StaticGroupId> ruins = assets.add_static_group(objects);
-        if (!ruins) {
-            return std::move(ruins).error();
-        }
-        ruins_ = *ruins;
-        return {};
+        ruins_ = loader.static_group(objects);
+        return std::move(loader).result();
     }
 
     render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {

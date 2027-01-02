@@ -1,5 +1,6 @@
 // A model from a glTF file, turning under the sun: `08_model [--model file.glb]`. Sized and placed to fill the picture.
 
+#include "loading.hpp"
 #include "options.hpp"
 #include "sample.hpp"
 
@@ -39,17 +40,11 @@ public:
         const float scale = 2.0f / std::max({high.x - low.x, high.y - low.y, high.z - low.z});
         const math::Vec3 foot{(low.x + high.x) * 0.5f, low.y, (low.z + high.z) * 0.5f};
         to_unit_size_ = {.translation = foot * -scale, .scale = {scale, scale, scale}};
-        const core::Result<render::MeshId> ground = assets.add_mesh(render::make_plane({20.0f, 20.0f}));
-        if (!ground) {
-            return ground.error();
-        }
-        ground_ = *ground;
-        const auto material = assets.add_material({.base_color = {0.35f, 0.34f, 0.32f}, .roughness = 0.9f});
-        if (!material) {
-            return material.error();
-        }
-        ground_material_ = *material;
-        return {};
+
+        bytee::samples::Loader loader{assets};
+        ground_ = loader.mesh(render::make_plane({20.0f, 20.0f}));
+        ground_material_ = loader.material({.base_color = {0.35f, 0.34f, 0.32f}, .roughness = 0.9f});
+        return std::move(loader).result();
     }
 
     render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {

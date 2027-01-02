@@ -3,6 +3,7 @@
 #include <bytee/core/result.hpp>
 #include <bytee/render/assets.hpp>
 
+#include <span>
 #include <utility>
 
 namespace bytee::samples {
@@ -21,6 +22,9 @@ public:
     [[nodiscard]] render::TextureId texture(const render::TextureDesc& desc) { return keep(assets_.add_texture(desc)); }
     [[nodiscard]] render::MaterialId material(const render::MaterialDesc& desc) {
         return keep(assets_.add_material(desc));
+    }
+    [[nodiscard]] render::StaticGroupId static_group(std::span<const render::Object> objects) {
+        return keep(assets_.add_static_group(objects));
     }
 
     [[nodiscard]] core::Result<void> result() && { return std::move(result_); }

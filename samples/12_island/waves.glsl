@@ -1,5 +1,5 @@
-// Waves of a sea, for both functions of the surface. height_at() in main.cpp is the same: what floats follows it.
-// size: height and length of the longest wave, and how fast time goes.
+// Waves of a sea, for both functions of the surface. wave_offset_at() in main.cpp is the same: what floats follows
+// it. size: height and length of the longest wave, and how fast time goes.
 
 struct Wave {
     vec3 offset;

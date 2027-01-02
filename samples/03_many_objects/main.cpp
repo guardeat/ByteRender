@@ -1,12 +1,14 @@
 // 100,000 boxes and spheres in a wave, every one moving, each with one of 64 materials: two draw calls.
 
 #include "loading.hpp"
+#include "painting.hpp"
 #include "sample.hpp"
 
 #include <bytee/render/color.hpp>
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <utility>
 
 namespace core = bytee::core;
@@ -31,12 +33,10 @@ public:
         box_ = loader.mesh(render::make_box({0.17f, 0.17f, 0.17f}));
         sphere_ = loader.mesh(render::make_sphere(0.2f, 8, 12));
         for (std::size_t i = 0; i < materials_.size(); ++i) {
-            const float hue = static_cast<float>(i) / static_cast<float>(materials_.size()) * math::k_two_pi;
-            materials_[i] =
-                loader.material({.base_color = {0.5f + 0.4f * std::cos(hue), 0.5f + 0.4f * std::cos(hue - 2.1f),
-                                                0.5f + 0.4f * std::cos(hue + 2.1f)},
-                                 .metallic = i % 4 == 0 ? 1.0f : 0.0f,
-                                 .roughness = 0.4f});
+            const float hue = static_cast<float>(i) / static_cast<float>(materials_.size());
+            materials_[i] = loader.material({.base_color = bytee::samples::color_of_hue(hue),
+                                             .metallic = i % 4 == 0 ? 1.0f : 0.0f,
+                                             .roughness = 0.4f});
         }
         return std::move(loader).result();
     }

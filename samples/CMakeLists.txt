@@ -1,7 +1,12 @@
 # Samples: each is a scene; the window, the device and the loop around it are samples/common's.
 bytee_render_add_byteplatform(byteplatform_dir)
 
-add_library(bytee_render_sample_common STATIC common/sample.cpp common/sample_device.cpp common/screenshot.cpp)
+add_library(bytee_render_sample_common STATIC
+    common/sample.cpp
+    common/sample_device.cpp
+    common/sample_window.cpp
+    common/screenshot.cpp
+)
 target_include_directories(bytee_render_sample_common
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/common"
     PRIVATE "${byteplatform_dir}/samples/bytegpu" # a window as ByteGPU wants it

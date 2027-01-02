@@ -7,7 +7,8 @@
 //
 //   bytee_render_benchmarks [--quick | --threads N]
 //
-// --quick: few objects and frames, for automated runs (ctest). --threads: draw() may use N more threads.
+// --quick: few objects and frames, for automated runs (ctest). --threads: draw() uses N threads, the
+// calling one included (1 unless given).
 
 #include "scenes.hpp"
 #include "threads/thread_pool.hpp"
@@ -20,8 +21,12 @@
 #include <charconv>
 #include <chrono>
 #include <concepts>
+#include <cstddef>
+#include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -125,19 +130,33 @@ core::Result<void> run(gpu::Device& device, const benchmarks::FieldDesc& desc, i
     return {};
 }
 
+// How many threads draw() uses, the calling one included. None: not a number above 0.
+std::optional<std::uint32_t> parse_thread_count(int argc, char** argv) {
+    if (argc < 2 || std::string_view{argv[1]} != "--threads") {
+        return 1;
+    }
+    const std::string_view text{argc > 2 ? argv[2] : ""};
+    std::uint32_t count = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), count);
+    if (error != std::errc{} || end != text.data() + text.size() || count == 0) {
+        return std::nullopt;
+    }
+    return count;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     const bool quick = argc > 1 && std::string_view{argv[1]} == "--quick";
-    std::uint32_t thread_count = 0; // besides this one
-    if (argc > 2 && std::string_view{argv[1]} == "--threads") {
-        const std::string_view text{argv[2]};
-        std::from_chars(text.data(), text.data() + text.size(), thread_count);
-    }
-    render::tests::ThreadPool threads{thread_count};
-    const render::ParallelFor parallel_for = thread_count > 0 ? render::ParallelFor{threads} : render::ParallelFor{};
     core::ConsoleLogSink sink;
     core::Logger logger{sink, core::LogLevel::Warning};
+    const std::optional<std::uint32_t> thread_count = parse_thread_count(argc, argv);
+    if (!thread_count) {
+        logger.error("--threads needs a number above 0");
+        return 1;
+    }
+    render::tests::ThreadPool others{*thread_count - 1};
+    const render::ParallelFor parallel_for = *thread_count > 1 ? render::ParallelFor{others} : render::ParallelFor{};
     const gpu::InstanceFactory factory{logger};
     core::Result<gpu::Instance> instance = factory.create_instance({.app_name = "bytee_render_benchmarks"});
     if (!instance) {

@@ -2,8 +2,10 @@
 // a checkered base color and a normal map of small bumps.
 
 #include "loading.hpp"
+#include "painting.hpp"
 #include "sample.hpp"
 
+#include <bytee/math/scalar.hpp>
 #include <bytee/render/color.hpp>
 
 #include <array>
@@ -23,35 +25,22 @@ namespace {
 constexpr std::size_t k_columns = 7;
 constexpr std::uint32_t k_texels = 256;
 
-using Rgba = std::array<std::uint8_t, 4>;
-
-// Calls function(u, v) for every texel; it returns the color.
-template <class Function_>
-std::vector<Rgba> paint(Function_ function) {
-    std::vector<Rgba> pixels;
-    pixels.reserve(std::size_t{k_texels} * k_texels);
-    for (std::uint32_t y = 0; y < k_texels; ++y) {
-        for (std::uint32_t x = 0; x < k_texels; ++x) {
-            pixels.push_back(
-                function((static_cast<float>(x) + 0.5f) / k_texels, (static_cast<float>(y) + 0.5f) / k_texels));
-        }
-    }
-    return pixels;
-}
+using bytee::samples::paint;
+using bytee::samples::Rgba;
 
 std::uint8_t to_byte(float signed_fraction) {
     return static_cast<std::uint8_t>(std::lround((signed_fraction * 0.5f + 0.5f) * 255.0f));
 }
 
 std::vector<Rgba> paint_checker() {
-    return paint([](float u, float v) {
+    return paint(k_texels, [](float u, float v) {
         const bool light = (static_cast<int>(u * 16.0f) + static_cast<int>(v * 8.0f)) % 2 == 0;
         return light ? Rgba{0xF0, 0xE6, 0xD2, 0xFF} : Rgba{0x3C, 0x64, 0x78, 0xFF};
     });
 }
 
 std::vector<Rgba> paint_bumps() {
-    return paint([](float u, float v) {
+    return paint(k_texels, [](float u, float v) {
         const float slope_u = 0.5f * std::sin(u * 24.0f * math::k_two_pi);
         const float slope_v = 0.5f * std::sin(v * 12.0f * math::k_two_pi);
         const math::Vec3 normal = math::normalize(math::Vec3{slope_u, slope_v, 1.0f});

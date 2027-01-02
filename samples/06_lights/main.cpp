@@ -1,6 +1,7 @@
 // A thousand lights wander over a field of pillars at night, and glow (bloom).
 
 #include "loading.hpp"
+#include "painting.hpp"
 #include "sample.hpp"
 
 #include <bytee/math/scalar.hpp>
@@ -30,8 +31,7 @@ struct Firefly {
 };
 
 math::Vec3 color_of(std::size_t index) noexcept {
-    const float hue = static_cast<float>(index) / k_color_count * math::k_two_pi;
-    return {0.55f + 0.45f * std::cos(hue), 0.55f + 0.45f * std::cos(hue - 2.1f), 0.55f + 0.45f * std::cos(hue + 2.1f)};
+    return bytee::samples::color_of_hue(static_cast<float>(index) / k_color_count);
 }
 
 class LightsScene final : public bytee::samples::Scene {
@@ -53,7 +53,6 @@ public:
         for (std::size_t i = 0; i < k_color_count; ++i) {
             glow_[i] = loader.material({.base_color = {}, .emissive = color_of(i) * 12.0f});
         }
-        BYTEE_TRY(std::move(loader).result());
 
         std::vector<render::Object> objects{{.mesh = ground, .material = floor}};
         for (float z = -k_half_size + 1.5f; z < k_half_size; z += 3.0f) {
@@ -61,11 +60,7 @@ public:
                 objects.push_back({.mesh = pillar, .material = stone, .transform = {.translation = {x, 1.2f, z}}});
             }
         }
-        core::Result<render::StaticGroupId> field = assets.add_static_group(objects);
-        if (!field) {
-            return std::move(field).error();
-        }
-        field_ = *field;
+        field_ = loader.static_group(objects);
 
         std::mt19937 engine{3}; // NOLINT: the same lights every time
         std::uniform_real_distribution<float> fraction{0.0f, 1.0f};
@@ -76,7 +71,7 @@ public:
                                   .color = color,
                                   .phase = fraction(engine) * math::k_two_pi});
         }
-        return {};
+        return std::move(loader).result();
     }
 
     render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {

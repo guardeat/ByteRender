@@ -32,8 +32,8 @@ core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc) {
     }
     Field field{.objects = {},
                 .group = {},
-                .camera = {.vertical_fov = math::radians(22.0f)},
-                .lights = {}}; // 36 degrees wide: a tenth of a circle
+                .camera = {.vertical_fov = math::radians(22.0f)}, // 38 degrees wide at 16:9: a tenth of a circle
+                .lights = {}};
     field.objects.reserve(desc.objects);
     for (std::uint32_t i = 0; i < desc.objects; ++i) {
         const float angle = fraction(engine) * math::k_two_pi;
