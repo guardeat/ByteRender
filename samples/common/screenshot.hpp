@@ -4,6 +4,7 @@
 #include <bytee/gpu/device.hpp>
 #include <bytee/render/renderer.hpp>
 
+#include <span>
 #include <string>
 
 namespace bytee::samples {
@@ -14,6 +15,6 @@ inline constexpr gpu::Format k_screenshot_format = gpu::Format::RGBA8Srgb;
 // k_screenshot_format.
 [[nodiscard]] core::Result<void> write_screenshot(gpu::Device& device, render::Renderer& renderer,
                                                   const render::Frame& frame, const render::Camera& camera,
-                                                  const std::string& path);
+                                                  std::span<const render::Effect> effects, const std::string& path);
 
 } // namespace bytee::samples

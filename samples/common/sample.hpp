@@ -8,9 +8,11 @@
 // after that time.
 
 #include <bytee/core/result.hpp>
+#include <bytee/gpu/device.hpp>
 #include <bytee/platform/input.hpp>
 #include <bytee/render/renderer.hpp>
 
+#include <span>
 #include <string_view>
 
 namespace bytee::samples {
@@ -22,10 +24,16 @@ public:
     Scene& operator=(const Scene&) = delete;
     virtual ~Scene() = default;
 
+    // Makes what the scene needs of the GPU besides meshes and the like, before load(). Most need nothing.
+    [[nodiscard]] virtual core::Result<void> create(gpu::Device& /*device*/) { return {}; }
+    // Gives back what create() made, before the device goes.
+    virtual void release() noexcept {}
     // Loads what the scene needs, once.
     [[nodiscard]] virtual core::Result<void> load(render::Assets& assets) = 0;
     // Moves on by `seconds` and describes what is seen now. `frame` is empty.
     [[nodiscard]] virtual render::Camera update(float seconds, const platform::Input& input, render::Frame& frame) = 0;
+    // Between the scene and tone mapping.
+    [[nodiscard]] virtual std::span<const render::Effect> effects() const { return {}; }
 };
 
 // The body of main(): its exit code.

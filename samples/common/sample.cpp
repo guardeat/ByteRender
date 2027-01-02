@@ -9,6 +9,7 @@
 #include <charconv>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -62,6 +63,7 @@ core::Result<render::Renderer> create_loaded_renderer(gpu::Device& device, gpu::
     if (!renderer) {
         return renderer;
     }
+    BYTEE_TRY(scene.create(device));
     BYTEE_TRY(scene.load(renderer->assets()));
     return renderer;
 }
@@ -73,17 +75,17 @@ core::Result<void> take_screenshot(gpu::Device& device, Scene& scene, const Opti
     }
     render::Frame frame;
     const render::Camera camera = scene.update(options.time, {}, frame);
-    return write_screenshot(device, *renderer, frame, camera, *options.screenshot);
+    return write_screenshot(device, *renderer, frame, camera, scene.effects(), *options.screenshot);
 }
 
 // Draws into an acquired image of the swapchain and shows it.
 core::Result<void> present(gpu::Device& device, gpu::Swapchain& swapchain, gpu::graph::RenderGraph& graph,
                            render::Renderer& renderer, const render::Frame& frame, const render::Camera& camera,
-                           gpu::TextureHandle image) {
+                           std::span<const render::Effect> effects, gpu::TextureHandle image) {
     graph.reset();
     const gpu::graph::TextureRef target = graph.import_texture(
         "window", image, {.before = gpu::ResourceState::Undefined, .after = gpu::ResourceState::Present});
-    BYTEE_TRY(renderer.draw(graph, frame, {.camera = camera, .target = target}));
+    BYTEE_TRY(renderer.draw(graph, frame, {.camera = camera, .target = target, .effects = effects}));
     core::Result<gpu::CommandList> commands = graph.record();
     if (!commands) {
         return std::move(commands).error();
@@ -143,7 +145,7 @@ core::Result<void> run_in_window(gpu::Device& device, std::string_view title, Sc
         }
         minimized = !image->is_valid();
         if (!minimized) {
-            BYTEE_TRY(present(device, *swapchain, graph, *renderer, frame, camera, image->texture));
+            BYTEE_TRY(present(device, *swapchain, graph, *renderer, frame, camera, scene.effects(), image->texture));
             ++pictures;
         }
     }
@@ -165,6 +167,7 @@ int run_sample(std::string_view title, Scene& scene, int argc, char** argv) {
     const core::Result<void> result = options.screenshot
                                           ? take_screenshot(*device->device, scene, options)
                                           : run_in_window(*device->device, title, scene, options, logger);
+    scene.release();
     if (!result) {
         logger.error("{}", result.error().message());
         return 1;

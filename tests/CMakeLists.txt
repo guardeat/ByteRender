@@ -32,6 +32,7 @@ target_include_directories(bytee_render_tests PRIVATE "${PROJECT_SOURCE_DIR}/mod
 # any warning of the validation layer, and image comparison.
 bytee_render_add_test_executable(bytee_render_image_tests
     SOURCES image/test_alpha.cpp image/test_antialiasing.cpp image/test_capture.cpp image/test_color_output.cpp
+            image/test_effects.cpp
             image/test_explain.cpp image/test_lights.cpp image/test_lines.cpp
             image/test_materials.cpp image/test_objects.cpp image/test_shadows.cpp image/test_skinning.cpp
             image/test_sky.cpp image/test_static_groups.cpp image/test_threads.cpp
@@ -41,7 +42,7 @@ bytee_render_add_test_executable(bytee_render_image_tests
 target_include_directories(bytee_render_image_tests SYSTEM PRIVATE "${bytegpu_dir}/tests")
 target_include_directories(bytee_render_image_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 bytee_add_shaders(bytee_render_image_tests NAMESPACE bytee::render::tests::shaders
-    SOURCES shaders/fullscreen.vert shaders/solid.frag
+    SOURCES shaders/filter.frag shaders/fullscreen.vert shaders/solid.frag
 )
 
 if(TARGET bytee::render_gltf)

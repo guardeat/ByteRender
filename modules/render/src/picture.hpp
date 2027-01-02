@@ -6,6 +6,7 @@
 #include "frame_buffers.hpp"
 #include "light_grid.hpp"
 #include "line_pass.hpp"
+#include "resolve_pass.hpp"
 #include "scene_pass.hpp"
 #include "shadow_pass.hpp"
 #include "tone_map_pass.hpp"
@@ -56,6 +57,7 @@ private:
 
     std::array<ShadowPass, k_cascade_count> shadow_passes_;
     ScenePass scene_pass_;
+    ResolvePass resolve_pass_; // only for effects
     ToneMapPass tone_map_pass_;
     LinePass line_pass_;
 
@@ -70,7 +72,9 @@ public:
 private:
     [[nodiscard]] core::Result<void> add_shadow_passes(const PictureContext& context);
     [[nodiscard]] core::Result<void> add_scene_pass(const PictureContext& context);
-    void add_tone_map_pass(const PictureContext& context);
+    // The light that is left after the view's effects.
+    [[nodiscard]] core::Result<gpu::graph::TextureRef> add_effects(const PictureContext& context);
+    void add_tone_map_pass(const PictureContext& context, gpu::graph::TextureRef light);
     void add_line_pass(const PictureContext& context);
 };
 

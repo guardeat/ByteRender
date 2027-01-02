@@ -19,6 +19,16 @@ TEST_CASE("A camera sees its target in the middle, near things at depth 1") {
     CHECK(above.y > 0.0f);
 }
 
+TEST_CASE("Rays lead to where the picture shows something") {
+    const render::Camera camera = render::camera_looking_at({3.0f, 4.0f, 5.0f}, {0.0f, 1.0f, 0.0f});
+    const render::CameraRays rays = render::camera_rays(camera, 1.5f);
+    const math::Vec3 place = camera.position + (rays.forward + rays.right * 0.5f - rays.up * 0.25f) * 7.0f;
+    const math::Vec3 seen = math::project_point(render::view_projection(camera, 1.5f), place);
+    CHECK(seen.x == doctest::Approx(0.5f));
+    CHECK(seen.y == doctest::Approx(-0.25f));
+    CHECK(camera.z_near / seen.z == doctest::Approx(7.0f));
+}
+
 TEST_CASE("The field of view is vertical") {
     const render::Camera camera{.vertical_fov = math::radians(90.0f)};
     const math::Vec3 corner = math::project_point(render::view_projection(camera, 2.0f), {2.0f, 1.0f, -1.0f});

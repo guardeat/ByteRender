@@ -12,11 +12,11 @@ void ScenePass::setup(gpu::graph::PassBuilder& builder) {
     }
     light_ = builder.create_texture("scene light",
                                     {.extent = extent, .sample_count = sample_count, .format = k_light_format});
-    const gpu::graph::TextureRef depth = builder.create_texture(
-        "scene depth", {.extent = extent, .sample_count = sample_count, .format = k_depth_format});
+    depth_ = builder.create_texture("scene depth",
+                                    {.extent = extent, .sample_count = sample_count, .format = k_depth_format});
     builder.color_attachment(
         {.texture = light_, .clear = {.r = background.x, .g = background.y, .b = background.z, .a = 1.0f}});
-    builder.depth_attachment({.texture = depth, .store = gpu::StoreOp::DontCare});
+    builder.depth_attachment({.texture = depth_, .store = keeps_depth ? gpu::StoreOp::Store : gpu::StoreOp::DontCare});
 }
 
 void ScenePass::execute(gpu::graph::PassContext& context) {

@@ -79,7 +79,7 @@ while (running) {
 
 ## 5. How a frame is drawn
 ```
-frame ── upload ── skin (compute) ─┬─ per view: cull ── sort ── shadows ── color (MSAA, HDR) ── tone map ── target
+frame ── upload ── skin (compute) ─┬─ per view: cull ── sort ── shadows ── color (MSAA, HDR) ── [effects] ── tone map ── target
                                    └─ one path from here on: skinned and static are the same
 ```
 
@@ -222,3 +222,26 @@ tests/  benchmarks/  samples/  docs/
 - The GPU fixture and image comparison are ByteGPU's own test helpers (`tests/support`), compiled from its source tree.
 - The same frame drawn twice gives the same image.
 - Zero-allocation test for `Frame` and `draw()`; benchmark for many objects.
+
+## 13. Where programs add their own
+A renderer that fits every game has no water, no force fields and no grass: it has places for them. There are three, and
+no more, so that light, shadows, sorting and culling stay the library's work and keep fitting together. Whoever needs
+another pipeline altogether adds passes to the graph, with ByteGPU.
+
+**Effects** (`View::effects`) change the light between the scene and tone mapping: fog, color grading, outlines, ambient
+occlusion. An effect is any object with `add_passes(graph, scene)`: it gets the light and how far everything is, adds
+ordinary passes of the render graph, and returns the new light. The distance is in world units, not a depth value, and
+`camera_rays()` leads from it to places in the world. With effects, the samples of each pixel are averaged before them
+instead of in tone mapping; they are averaged as they will look, so edges stay the same (tested). Without effects, none
+of this costs anything.
+
+**Bloom** (`Camera::bloom`) is built in, because nearly everyone wants it and a good one is work. Inside, it is an
+effect.
+
+**Surfaces** (`RendererDesc::surfaces`, `MaterialDesc::surface`) are functions in GLSL that decide what a material looks
+like at each place: color, roughness, normal, glow, opacity, from textures, four vectors of the material's own numbers
+and the frame's time. Light, shadows and reflections are then added as for any other material. They are named when the
+renderer is created, which makes their pipelines: rule "no pipeline later" holds.
+
+**Moving vertices**: a surface may also say where each vertex goes: waves, flags, grass in the wind, engines that
+shiver. The same function moves the shadow. The material says how far vertices go at most, so culling stays right.

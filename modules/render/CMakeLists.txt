@@ -32,6 +32,7 @@ add_library(bytee_render STATIC
     src/renderer.cpp
     src/renderer_state.cpp
     src/report.cpp
+    src/resolve_pass.cpp
     src/scene_items.cpp
     src/scene_pass.cpp
     src/shadow_pass.cpp
@@ -53,9 +54,8 @@ target_compile_features(bytee_render PUBLIC cxx_std_23)
 target_link_libraries(bytee_render PUBLIC bytee::gpu_graph bytee::math)
 bytee_add_shaders(bytee_render NAMESPACE bytee::render::shaders
     SOURCES shaders/fullscreen.vert shaders/lines.vert shaders/lines.frag shaders/mesh.vert shaders/mesh.frag
-            shaders/mesh_masked.frag
-        shaders/mesh_transparent.frag shaders/shadow_masked.vert shaders/shadow_masked.frag
-        shaders/shadow.vert shaders/skin.comp shaders/sky.vert shaders/sky.frag shaders/sky_light.comp
-        shaders/tone_map.frag
+            shaders/mesh_masked.frag shaders/mesh_transparent.frag shaders/resolve.frag
+            shaders/shadow.vert shaders/shadow_masked.vert shaders/shadow_masked.frag
+            shaders/skin.comp shaders/sky.vert shaders/sky.frag shaders/sky_light.comp shaders/tone_map.frag
 )
 bytee_render_configure_target(bytee_render)

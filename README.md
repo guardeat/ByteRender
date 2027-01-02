@@ -25,6 +25,7 @@ renderer->draw(graph, frame, {.camera = render::camera_looking_at({0, 2, 5}, {0,
 - **Fast**: objects of one mesh are one draw command, by themselves; 100,000 moving objects cost about 1.2 ms on one
   thread and half that on four, [measured](docs/architecture.md#6-drawing-much-with-little). Nothing is compiled while the game runs.
 - **It can say why something is not on screen**: `render::explain(...)`.
+- **Open where games differ**: your own effects between the scene and tone mapping, as ordinary passes.
 - glTF models in one call (`bytee::render_gltf`), skinned characters, objects that never move, debug lines.
 
 All steps of the first roadmap are done. The API may still change.

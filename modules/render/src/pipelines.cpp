@@ -8,6 +8,8 @@
 #include "mesh.vert.hpp"
 #include "mesh_masked.frag.hpp"
 #include "mesh_transparent.frag.hpp"
+#include "resolve.frag.hpp"
+#include "resolve_pass.hpp"
 #include "scene_pass.hpp"
 #include "shadow.vert.hpp"
 #include "shadow_masked.frag.hpp"
@@ -19,6 +21,7 @@
 #include "sky_light.comp.hpp"
 #include "tone_map.frag.hpp"
 
+#include <array>
 #include <span>
 #include <utility>
 
@@ -92,6 +95,13 @@ core::Result<gpu::GraphicsPipeline> create_tone_map_pipeline(gpu::Device& device
                                             .debug_name = "tone map"});
 }
 
+core::Result<gpu::GraphicsPipeline> create_resolve_pipeline(gpu::Device& device) {
+    return device.create_graphics_pipeline({.vertex = {.spirv = shaders::fullscreen_vert},
+                                            .fragment = {.spirv = shaders::resolve_frag},
+                                            .color_formats = std::array{k_light_format, k_distance_format},
+                                            .debug_name = "resolve"});
+}
+
 core::Result<gpu::GraphicsPipeline> create_line_pipeline(gpu::Device& device, gpu::Format target_format) {
     return device.create_graphics_pipeline({.vertex = {.spirv = shaders::lines_vert},
                                             .fragment = {.spirv = shaders::lines_frag},
@@ -137,6 +147,7 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target
     BYTEE_TRY(keep(pipelines.sky, create_sky_pipeline(device, sample_count)));
     BYTEE_TRY(keep(pipelines.sky_light, device.create_compute_pipeline({.shader = {.spirv = shaders::sky_light_comp},
                                                                         .debug_name = "sky light"})));
+    BYTEE_TRY(keep(pipelines.resolve, create_resolve_pipeline(device)));
     BYTEE_TRY(keep(pipelines.tone_map, create_tone_map_pipeline(device, target_format)));
     BYTEE_TRY(keep(pipelines.lines, create_line_pipeline(device, target_format)));
     BYTEE_TRY(keep(pipelines.skin,

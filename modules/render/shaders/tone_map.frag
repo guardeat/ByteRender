@@ -2,6 +2,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "bytee/bindless.glsl"
 #include "srgb.glsl"
+#include "tone_curve.glsl"
 
 layout(push_constant) uniform PushConstants {
     uint source;
@@ -12,17 +13,15 @@ layout(push_constant) uniform PushConstants {
 
 layout(location = 0) out vec4 out_color;
 
-// Colors up to 0.8 come out as they are, so what was painted is what is seen. Brighter ones approach 1 without reaching
-// it, keep their hue and slowly turn white. After Khronos' "PBR Neutral" curve.
+// Colors up to 0.8 come out as they are, so what was painted is what is seen. Brighter ones keep their hue and slowly
+// turn white.
 vec3 tone_map(vec3 color) {
-    const float k_start = 0.8;
     const float k_desaturation = 0.15;
-    const float peak = max(color.r, max(color.g, color.b));
+    const float peak = peak_of(color);
     if (peak <= k_start) {
         return color;
     }
-    const float room = 1.0 - k_start;
-    const float new_peak = 1.0 - room * room / (peak - k_start + room);
+    const float new_peak = compress_peak(peak);
     const float white = 1.0 - 1.0 / (k_desaturation * (peak - new_peak) + 1.0);
     return mix(color * (new_peak / peak), vec3(new_peak), white);
 }

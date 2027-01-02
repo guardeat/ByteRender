@@ -5,13 +5,13 @@
 #include <bytee/gpu/format.hpp>
 #include <bytee/gpu/graph/render_graph.hpp>
 #include <bytee/math/vec.hpp>
+#include <bytee/render/effect.hpp>
 
 #include <cstdint>
 #include <optional>
 
 namespace bytee::render::detail {
 
-inline constexpr gpu::Format k_light_format = gpu::Format::RGBA16Float;
 inline constexpr gpu::Format k_depth_format = gpu::Format::D32Float;
 
 struct SkyDraw {           // push constants: shaders/sky_draw.glsl
@@ -31,11 +31,13 @@ struct SkyCommands {
 class ScenePass {
 private:
     gpu::graph::TextureRef light_;
+    gpu::graph::TextureRef depth_;
 
 public:
     // Set for every draw.
     core::Extent3D extent;
     std::uint32_t sample_count = 1;
+    bool keeps_depth = false; // for passes after this one
     MeshCommands solid;
     MeshCommands transparent;
     std::optional<SkyCommands> sky; // none: the background
@@ -49,6 +51,7 @@ public:
 
     // What was drawn, before tone mapping, with all its samples. Valid once the pass is in the graph.
     [[nodiscard]] gpu::graph::TextureRef light() const noexcept { return light_; }
+    [[nodiscard]] gpu::graph::TextureRef depth() const noexcept { return depth_; }
 };
 
 } // namespace bytee::render::detail

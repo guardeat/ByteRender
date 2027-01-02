@@ -1,10 +1,10 @@
 #include "picture.hpp"
 
+#include "keep.hpp"
 #include "problem_counter.hpp"
 
 #include <bytee/math/scalar.hpp>
 
-#include <cmath>
 #include <utility>
 
 namespace bytee::render::detail {
@@ -27,11 +27,8 @@ GpuCascade to_gpu(const Cascade& cascade) noexcept {
 }
 
 SkyDraw sky_draw(const Camera& camera, float aspect, std::uint64_t sky) noexcept {
-    const float half_height = std::tan(camera.vertical_fov * 0.5f);
-    return {.sky = sky,
-            .forward = camera.rotation * -math::axis::z,
-            .right = camera.rotation * math::axis::x * (half_height * aspect),
-            .up = camera.rotation * math::axis::y * half_height};
+    const CameraRays rays = camera_rays(camera, aspect);
+    return {.sky = sky, .forward = rays.forward, .right = rays.right, .up = rays.up};
 }
 
 MeshCommands mesh_commands(const PictureContext& context, std::span<const MeshDraw> draws,
@@ -74,7 +71,11 @@ core::Result<void> Picture::add_passes(const PictureContext& context) {
         BYTEE_TRY(add_shadow_passes(context));
     }
     BYTEE_TRY(add_scene_pass(context));
-    add_tone_map_pass(context);
+    core::Result<gpu::graph::TextureRef> light = add_effects(context);
+    if (!light) {
+        return std::move(light).error();
+    }
+    add_tone_map_pass(context, *light);
     if (!context.frame.line_vertices().empty()) {
         add_line_pass(context);
     }
@@ -134,6 +135,7 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
     }
     scene_pass_.extent = extent_;
     scene_pass_.sample_count = context.fixed.sample_count;
+    scene_pass_.keeps_depth = !view_.effects.empty();
     scene_pass_.solid = mesh_commands(context, objects.solid_draws(), context.fixed.pipelines.mesh, *view);
     scene_pass_.transparent = mesh_commands(context, objects.transparent_draws(), context.fixed.pipelines.mesh, *view);
     scene_pass_.background = context.frame.background;
@@ -152,8 +154,37 @@ core::Result<void> Picture::add_scene_pass(const PictureContext& context) {
     return {};
 }
 
-void Picture::add_tone_map_pass(const PictureContext& context) {
-    tone_map_pass_.source = scene_pass_.light();
+core::Result<gpu::graph::TextureRef> Picture::add_effects(const PictureContext& context) {
+    if (view_.effects.empty()) {
+        return scene_pass_.light();
+    }
+    resolve_pass_.source_light = scene_pass_.light();
+    resolve_pass_.source_depth = scene_pass_.depth();
+    resolve_pass_.pipeline = context.fixed.pipelines.resolve;
+    resolve_pass_.exposure = view_.camera.exposure;
+    resolve_pass_.z_near = view_.camera.z_near;
+    context.graph.add_pass("resolve", resolve_pass_);
+
+    SceneImage scene{.light = resolve_pass_.light(),
+                     .distance = resolve_pass_.distance(),
+                     .extent = {.width = extent_.width, .height = extent_.height},
+                     .camera = view_.camera};
+    for (const Effect& effect : view_.effects) {
+        BYTEE_TRY(keep(scene.light, effect.add_passes(context.graph, scene)));
+        const gpu::graph::TextureDesc& light = context.graph.texture(scene.light).desc;
+        if (light.extent != extent_ || light.sample_count != 1) {
+            return core::make_error(core::ErrorCode::InvalidArgument,
+                                    "Renderer::draw: an effect returned {} x {} pixels with {} samples, not {} x {} "
+                                    "with one",
+                                    light.extent.width, light.extent.height, light.sample_count, extent_.width,
+                                    extent_.height);
+        }
+    }
+    return scene.light;
+}
+
+void Picture::add_tone_map_pass(const PictureContext& context, gpu::graph::TextureRef light) {
+    tone_map_pass_.source = light;
     tone_map_pass_.target = view_.target;
     tone_map_pass_.pipeline = context.fixed.pipelines.tone_map;
     tone_map_pass_.exposure = view_.camera.exposure;

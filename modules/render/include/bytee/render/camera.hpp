@@ -16,6 +16,17 @@ struct Camera {
     float exposure = 1.0f; // multiplies all light
 };
 
+// From the camera to places of its picture: `forward + x * right + y * up`, x and y from -1 (left, bottom) to 1. Times
+// a distance along the line of sight, and from camera.position, that is where in the world something is.
+struct CameraRays {
+    math::Vec3 forward;
+    math::Vec3 right;
+    math::Vec3 up;
+};
+
+// `aspect`: width / height of the picture.
+[[nodiscard]] CameraRays camera_rays(const Camera& camera, float aspect) noexcept;
+
 // `target` is not at `position` nor straight above or below it (asserted).
 [[nodiscard]] Camera camera_looking_at(math::Vec3 position, math::Vec3 target) noexcept;
 

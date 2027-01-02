@@ -6,6 +6,7 @@
 #include <bytee/gpu/graph/render_graph.hpp>
 #include <bytee/render/assets.hpp>
 #include <bytee/render/camera.hpp>
+#include <bytee/render/effect.hpp>
 #include <bytee/render/frame.hpp>
 #include <bytee/render/parallel_for.hpp>
 #include <bytee/render/report.hpp>
@@ -38,6 +39,9 @@ struct RendererDesc {
 struct View {
     Camera camera;
     gpu::graph::TextureRef target;
+    // What the caller does with the light before it is tone mapped: fog, color grading, ambient occlusion. One after
+    // the other; each effect belongs to one view. Read during draw() only; without any, nothing is paid for them.
+    std::span<const Effect> effects;
 };
 
 // Turns frames into passes of a render graph. Used by one thread at a time.
@@ -59,7 +63,8 @@ public:
     // Adds the passes that draw `frame` to `graph`. Everything is read from `frame` before this returns. The passes
     // live in the renderer: execute the graph before the next draw(). Call it once per frame and pass all its views
     // together. `parallel_for`: the caller's threads, if it has some to spare; pass its job pool as it is. The picture
-    // is the same with any number of them. Errors: InvalidArgument (no views, or too many), OutOfMemory, DeviceLost.
+    // is the same with any number of them. Errors: InvalidArgument (no views, or too many; an effect returned a texture
+    // of another size, or with several samples), OutOfMemory, DeviceLost, and those of the effects.
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame,
                                           std::span<const View> views, const ParallelFor& parallel_for = {});
     [[nodiscard]] core::Result<void> draw(gpu::graph::RenderGraph& graph, const Frame& frame, const View& view,

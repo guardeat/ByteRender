@@ -17,6 +17,7 @@ struct Pipelines {
     MeshPipelines mesh;
     MeshPipelines shadow; // none for AlphaMode::Transparent
     gpu::GraphicsPipeline sky;
+    gpu::GraphicsPipeline resolve;
     gpu::GraphicsPipeline tone_map;
     gpu::GraphicsPipeline lines;
     gpu::ComputePipeline skin;
