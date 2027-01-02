@@ -287,8 +287,8 @@ assets.add_material({.surface = surfaces::sea, .max_offset = 0.2f});
 ```
 The same function moves the shadow. `max_offset` says how far vertices go at most: objects count as so much larger when
 it is decided what is in view. It is a limit, not a promise: the shader holds vertices back at it, so nothing ever
-vanishes because a function went farther than was said. Forgetting it is an error, not a picture without waves. A mesh bends only
-where it has vertices: `make_plane(size, cells)`.
+vanishes because a function went farther than was said. Forgetting it is an error, not a picture without waves. A mesh
+bends only where it has vertices: `make_plane(size, cells)`.
 
 What the CPU must know of it (the height of a wave under a boat) it computes itself, with the same formula; sample
 `12_island` does.
