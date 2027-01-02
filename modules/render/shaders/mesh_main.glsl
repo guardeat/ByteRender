@@ -60,12 +60,15 @@ void main() {
 #include "light_format.glsl"
 #include "mesh_light.glsl"
 
+// Alpha: the part that ambient occlusion leaves alone. Transparent surfaces add to it what they cover, as blending does
+// it; masked ones need alpha for their edges, and are left alone.
 layout(location = 0) out vec4 out_light;
 
 void main() {
     const SurfacePoint point = point_here();
     const Surface surface = surface_at(point);
-    const vec3 light = storable(light_to_camera(point, surface));
+    const vec4 arriving = light_to_camera(point, surface);
+    const vec3 light = storable(arriving.rgb);
 #if defined(MASKED)
     // The edge, one pixel wide: how much of the pixel is there. Alpha to coverage gives it as many of its samples.
     const float k_least_width = 1e-4; // of the edge; it lies just below the cutoff, which is all there
@@ -79,7 +82,7 @@ void main() {
 #elif defined(TRANSPARENT)
     out_light = vec4(light, clamp(surface.opacity, 0.0, 1.0));
 #else
-    out_light = vec4(light, 1.0);
+    out_light = vec4(light, arriving.a);
 #endif
 }
 

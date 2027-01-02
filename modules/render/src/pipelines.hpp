@@ -15,6 +15,8 @@ struct Pipelines {
     MeshPipelines mesh;
     gpu::GraphicsPipeline sky;
     gpu::GraphicsPipeline resolve;
+    gpu::GraphicsPipeline visibility; // of ambient occlusion
+    gpu::GraphicsPipeline occlusion;
     gpu::GraphicsPipeline bloom_down;
     gpu::GraphicsPipeline bloom_up;
     gpu::GraphicsPipeline tone_map;

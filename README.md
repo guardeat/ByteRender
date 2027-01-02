@@ -22,7 +22,8 @@ const core::Result<void> drawn =
 
 - **A frame is plain data**: fill it on one thread, draw it on another, copy it, save it to a file and look at it later.
 - **Good looks by default**: metallic-roughness materials, sun with shadows, a sky that lights the world, thousands of
-  point and spot lights (with shadows where you want them), masked and transparent surfaces, anti-aliasing, bloom, tone mapping.
+  point and spot lights (with shadows where you want them), masked and transparent surfaces, anti-aliasing, ambient occlusion, bloom,
+  tone mapping.
 - **Fast**: objects of one mesh are one draw command, by themselves; 100,000 moving objects cost about 1.2 ms on one
   thread and half that on four, [measured](docs/architecture.md#6-drawing-much-with-little). Nothing is compiled while
   the game runs.

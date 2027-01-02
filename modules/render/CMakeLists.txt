@@ -1,6 +1,7 @@
 # bytee::render — meshes, materials, lights and cameras, and how a frame is drawn from them.
 
 add_library(bytee_render STATIC
+    src/ambient_occlusion.cpp
     src/asset_store.cpp
     src/asset_store_static_groups.cpp
     src/assets.cpp
@@ -60,7 +61,7 @@ target_include_directories(bytee_render PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT
 target_compile_features(bytee_render PUBLIC cxx_std_23)
 target_link_libraries(bytee_render PUBLIC bytee::gpu_graph bytee::math)
 bytee_add_shaders(bytee_render NAMESPACE bytee::render::shaders
-    SOURCES shaders/bloom_down.frag shaders/bloom_up.frag
+    SOURCES shaders/ambient_occlusion.frag shaders/ambient_occlusion_apply.frag shaders/bloom_down.frag shaders/bloom_up.frag
             shaders/fullscreen.vert shaders/lines.vert shaders/lines.frag shaders/mesh.vert shaders/mesh.frag
             shaders/mesh_masked.frag shaders/mesh_transparent.frag shaders/resolve.frag
             shaders/shadow.vert shaders/shadow_masked.vert shaders/shadow_masked.frag

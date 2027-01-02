@@ -49,6 +49,7 @@ target_include_directories(bytee_render_gpu_test_support SYSTEM INTERFACE "${byt
 bytee_render_add_test_executable(bytee_render_image_tests
     SOURCES
         image/test_alpha.cpp
+        image/test_ambient_occlusion.cpp
         image/test_antialiasing.cpp
         image/test_bloom.cpp
         image/test_capture.cpp

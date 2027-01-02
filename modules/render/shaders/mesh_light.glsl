@@ -37,7 +37,9 @@ vec3 reflect_lights(Reflector reflector, vec3 mesh_normal, float depth) {
     return sum;
 }
 
-vec3 light_to_camera(SurfacePoint point, Surface seen) {
+// Alpha: the part of it that comes straight from somewhere. The rest is from all around, where things stand in its way
+// (ambient_occlusion.glsl).
+vec4 light_to_camera(SurfacePoint point, Surface seen) {
     const Reflector reflector = make_reflector(point.position, seen.normal, point.to_camera, seen.base_color,
                                                seen.metallic, widened_roughness(seen.roughness, seen.normal));
     const Sky sky = pc.view.sky.sky;
@@ -50,8 +52,10 @@ vec3 light_to_camera(SurfacePoint point, Surface seen) {
         light *= sunlight_at(point.position, point.normal, 1.0 / gl_FragCoord.w);
     }
     light += reflect_lights(reflector, point.normal, 1.0 / gl_FragCoord.w);
+    light += seen.emissive;
     const vec3 mirrored = mirrored_part(reflector);
-    light += light_from_around(sky_light, seen.normal) * reflector.diffuse * (1.0 - mirrored);
-    light += mirrored_sky(sky, sky_light, reflect(-reflector.to_camera, seen.normal), reflector.roughness) * mirrored;
-    return light + seen.emissive;
+    vec3 from_around = light_from_around(sky_light, seen.normal) * reflector.diffuse * (1.0 - mirrored);
+    from_around += mirrored_sky(sky, sky_light, reflect(-reflector.to_camera, seen.normal), reflector.roughness) * mirrored;
+    const float straight = dot(light, vec3(1.0));
+    return vec4(light + from_around, straight / max(straight + dot(from_around, vec3(1.0)), 1e-6));
 }

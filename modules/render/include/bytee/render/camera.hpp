@@ -17,6 +17,10 @@ struct Camera {
     // The part of the light the lens scatters, from 0 to 1: bright things glow. 0.05 is subtle, 0.2 a dream; 0 costs
     // nothing.
     float bloom = 0.0f;
+    // How much darker corners and creases are, where less of the sky's light arrives, from 0 to 1. 1 is what is right;
+    // 0 costs nothing. The light of the sun and of lamps is not touched: that has shadows.
+    float ambient_occlusion = 0.0f;
+    float occlusion_radius = 1.0f; // world units: what is farther away does not darken a place
 };
 
 // From the camera to places of its picture: `forward + x * right + y * up`, x and y from -1 (left, bottom) to 1. Times

@@ -21,18 +21,21 @@ const float k_nothing = 1e10; // how far it is to where nothing is: k_nothing_di
 void main() {
     const ivec2 pixel = ivec2(gl_FragCoord.xy);
     vec3 sum = vec3(0.0);
+    float straight = 0.0; // mesh_main.glsl
     float nearest = 0.0; // reverse-Z: the largest
     for (int i = 0; i < pc.sample_count; ++i) {
-        const vec3 light = load_sample(pc.light, pixel, i, pc.sample_count).rgb;
+        const vec4 stored = load_sample(pc.light, pixel, i, pc.sample_count);
+        const vec3 light = stored.rgb;
         const float depth = load_sample(pc.depth, pixel, i, pc.sample_count).r;
         // Averaged as it will look, not as light: one very bright sample would outweigh the others, and edges
         // be jagged.
         const float peak = peak_of(light) * pc.exposure;
         sum += light * (compress_peak(peak) / max(peak, 1e-6));
         nearest = max(nearest, depth);
+        straight += stored.a;
     }
     const vec3 mean = sum / float(pc.sample_count);
     const float peak = peak_of(mean) * pc.exposure;
-    out_light = vec4(storable(mean * (expand_peak(peak) / max(peak, 1e-6))), 1.0);
+    out_light = vec4(storable(mean * (expand_peak(peak) / max(peak, 1e-6))), straight / float(pc.sample_count));
     out_distance = nearest > 0.0 ? min(pc.z_near / nearest, k_nothing) : k_nothing;
 }

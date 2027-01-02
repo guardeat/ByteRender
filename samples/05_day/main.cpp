@@ -1,4 +1,5 @@
-// A day in twenty seconds: only the sun's direction changes. Sky, ambient light and shadows follow.
+// A day in twenty seconds: only the sun's direction changes. Sky, ambient light and shadows follow. Space turns
+// ambient occlusion off and on: see where the spheres stand.
 
 #include "loading.hpp"
 #include "sample.hpp"
@@ -28,6 +29,7 @@ private:
     render::MaterialId stone_;
     std::array<render::MaterialId, 5> metals_; // from a mirror to matte
     float time_ = 0.0f;
+    bool occlusion_ = true;
 
 public:
     core::Result<void> load(render::Assets& assets) override {
@@ -45,8 +47,11 @@ public:
         return std::move(loader).result();
     }
 
-    render::Camera update(float seconds, const bytee::platform::Input& /*input*/, render::Frame& frame) override {
+    render::Camera update(float seconds, const bytee::platform::Input& input, render::Frame& frame) override {
         time_ += seconds;
+        if (input.keyboard.pressed(bytee::platform::Key::Space)) {
+            occlusion_ = !occlusion_;
+        }
         const float turn = time_ / k_seconds_per_day * math::k_two_pi; // begins at sunrise, on the right
         const math::Vec3 to_sun{std::cos(turn), std::sin(turn) * 0.9f, -0.5f};
         frame.sun = render::Sun{.direction = -to_sun};
@@ -60,7 +65,9 @@ public:
             const float x = (static_cast<float>(i) - 2.0f) * 1.8f;
             frame.add({.mesh = ball_, .material = metals_[i], .transform = {.translation = {x, 0.7f, 0.0f}}});
         }
-        return render::camera_looking_at({0.0f, 2.2f, 8.0f}, {0.0f, 2.0f, 0.0f});
+        render::Camera camera = render::camera_looking_at({0.0f, 2.2f, 8.0f}, {0.0f, 2.0f, 0.0f});
+        camera.ambient_occlusion = occlusion_ ? 1.0f : 0.0f;
+        return camera;
     }
 };
 

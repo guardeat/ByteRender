@@ -46,7 +46,7 @@ What is turned off costs nothing: measured against the version before.
   `13_lamps`.
 - [x] **Step 21 — Compressed textures.** BC formats in ByteGPU (own commit there), then `TextureDesc`, captures and DDS
   files.
-- [ ] **Step 22 — Ambient occlusion.** Built in, one number on the camera, like bloom.
+- [x] **Step 22 — Ambient occlusion.** Built in, one number on the camera, like bloom. Sample `05_day`.
 
 ## Later (measure or need first)
 - Shadow maps redrawn only where something moved

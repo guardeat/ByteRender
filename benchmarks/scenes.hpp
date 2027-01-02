@@ -25,6 +25,7 @@ struct FieldDesc {
     bool is_static = false;
     std::uint32_t lights = 0;
     std::uint32_t lamps = 0; // lights with shadows, in view
+    float ambient_occlusion = 0.0f;
 };
 
 [[nodiscard]] core::Result<Field> make_field(render::Assets& assets, const FieldDesc& desc);

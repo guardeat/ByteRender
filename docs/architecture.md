@@ -239,9 +239,9 @@ A renderer that fits every game has no water, no force fields and no grass: it h
 no more, so that light, shadows, sorting and culling stay the library's work and keep fitting together. Whoever needs
 another pipeline altogether adds passes to the graph, with ByteGPU.
 
-**Effects** (`View::effects`) change the light between the scene and tone mapping: fog, color grading, outlines, ambient
-occlusion. An effect is any object with `add_passes(graph, scene)`: it gets the light and how far everything is, adds
-ordinary passes of the render graph, and returns the new light. The distance is in world units, not a depth value, and
+**Effects** (`View::effects`) change the light between the scene and tone mapping: fog, color grading, outlines. An
+effect is any object with `add_passes(graph, scene)`: it gets the light and how far everything is, adds ordinary passes
+of the render graph, and returns the new light. The distance is in world units, not a depth value, and
 `camera_rays()` leads from it to places in the world. With effects, the samples of each pixel are averaged before them
 instead of in tone mapping; they are averaged as they will look, so edges stay the same (tested). Without effects, none
 of this costs anything.
@@ -249,6 +249,14 @@ of this costs anything.
 **Bloom** (`Camera::bloom`) is built in, because nearly everyone wants it and a good one is work. Inside, it is an
 effect, after the program's own. It scatters light instead of adding some: there is no threshold to tune, and even
 surfaces stay exactly as they are, however strong it is (tested).
+
+**Ambient occlusion** (`Camera::ambient_occlusion`, `occlusion_radius`) is built in too, and comes before the program's
+effects, because fog lies over it. It looks in the picture for what stands around each place and takes the light that
+does not arrive. Only the light from around is darkened, never that of the sun and of lamps: the scene pass leaves in
+the light's alpha which part came straight, which costs nothing. What the picture does not show, it cannot know: things
+behind others and beyond its edge do not darken. Masked surfaces darken others but are not darkened: their alpha has
+other work. It is computed for every fourth pixel and brought together along surfaces: about 0.65 ms at 1920 x 1080 on
+the Mac it was made on. Flat surfaces stay as they are from every side (tested).
 
 **Surfaces** (`RendererDesc::surfaces`, `MaterialDesc::surface`) are functions in GLSL that decide what a material looks
 like at each place: color, roughness, normal, glow, opacity. The function gets the surface as the material describes it

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ambient_occlusion.hpp"
 #include "bloom.hpp"
 #include "cascades.hpp"
 #include "culling.hpp"
@@ -41,6 +42,7 @@ private:
     std::array<ShadowPass, k_cascade_count> shadow_passes_;
     ScenePass scene_pass_;
     ResolvePass resolve_pass_; // only for effects
+    AmbientOcclusion ambient_occlusion_;
     Bloom bloom_;
     ToneMapPass tone_map_pass_;
     LinePass line_pass_;
@@ -57,7 +59,9 @@ public:
 private:
     [[nodiscard]] core::Result<void> add_shadow_passes(const PictureContext& context);
     [[nodiscard]] core::Result<void> add_scene_pass(const PictureContext& context);
-    [[nodiscard]] bool has_effects() const noexcept { return !view_.effects.empty() || view_.camera.bloom > 0.0f; }
+    [[nodiscard]] bool has_effects() const noexcept {
+        return !view_.effects.empty() || view_.camera.bloom > 0.0f || view_.camera.ambient_occlusion > 0.0f;
+    }
     // The light that is left after the view's effects and bloom.
     [[nodiscard]] core::Result<gpu::graph::TextureRef> add_effects(const PictureContext& context);
     void add_tone_map_pass(const PictureContext& context, gpu::graph::TextureRef light);

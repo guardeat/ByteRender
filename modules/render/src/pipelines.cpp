@@ -1,5 +1,8 @@
 #include "pipelines.hpp"
 
+#include "ambient_occlusion.frag.hpp"
+#include "ambient_occlusion.hpp"
+#include "ambient_occlusion_apply.frag.hpp"
 #include "bloom_down.frag.hpp"
 #include "bloom_up.frag.hpp"
 #include "fullscreen.vert.hpp"
@@ -18,6 +21,7 @@
 
 #include <array>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace bytee::render::detail {
@@ -40,11 +44,12 @@ core::Result<gpu::GraphicsPipeline> create_resolve_pipeline(gpu::Device& device)
                                             .debug_name = "resolve"});
 }
 
-core::Result<gpu::GraphicsPipeline> create_bloom_pipeline(gpu::Device& device, std::span<const std::uint32_t> shader) {
+core::Result<gpu::GraphicsPipeline> create_effect_pipeline(gpu::Device& device, std::span<const std::uint32_t> shader,
+                                                           gpu::Format format, std::string_view name) {
     return device.create_graphics_pipeline({.vertex = {.spirv = shaders::fullscreen_vert},
                                             .fragment = {.spirv = shader},
-                                            .color_formats = std::span{&k_light_format, 1},
-                                            .debug_name = "bloom"});
+                                            .color_formats = std::span{&format, 1},
+                                            .debug_name = name});
 }
 
 core::Result<gpu::GraphicsPipeline> create_line_pipeline(gpu::Device& device, gpu::Format target_format) {
@@ -94,8 +99,14 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, const RendererDesc
     BYTEE_TRY(keep(pipelines.sky_light, device.create_compute_pipeline({.shader = {.spirv = shaders::sky_light_comp},
                                                                         .debug_name = "sky light"})));
     BYTEE_TRY(keep(pipelines.resolve, create_resolve_pipeline(device)));
-    BYTEE_TRY(keep(pipelines.bloom_down, create_bloom_pipeline(device, shaders::bloom_down_frag)));
-    BYTEE_TRY(keep(pipelines.bloom_up, create_bloom_pipeline(device, shaders::bloom_up_frag)));
+    BYTEE_TRY(keep(pipelines.visibility, create_effect_pipeline(device, shaders::ambient_occlusion_frag,
+                                                                k_visibility_format, "ambient occlusion")));
+    BYTEE_TRY(keep(pipelines.occlusion, create_effect_pipeline(device, shaders::ambient_occlusion_apply_frag,
+                                                               k_light_format, "apply ambient occlusion")));
+    BYTEE_TRY(keep(pipelines.bloom_down,
+                   create_effect_pipeline(device, shaders::bloom_down_frag, k_light_format, "bloom down")));
+    BYTEE_TRY(
+        keep(pipelines.bloom_up, create_effect_pipeline(device, shaders::bloom_up_frag, k_light_format, "bloom up")));
     BYTEE_TRY(keep(pipelines.tone_map, create_tone_map_pipeline(device, desc.target_format)));
     BYTEE_TRY(keep(pipelines.lines, create_line_pipeline(device, desc.target_format)));
     BYTEE_TRY(keep(pipelines.skin,

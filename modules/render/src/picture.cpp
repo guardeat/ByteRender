@@ -149,6 +149,11 @@ core::Result<gpu::graph::TextureRef> Picture::add_effects(const PictureContext& 
                      .distance = resolve_pass_.distance(),
                      .extent = {.width = extent_.width, .height = extent_.height},
                      .camera = view_.camera};
+    if (view_.camera.ambient_occlusion > 0.0f) { // belongs to the scene, so before fog and the like
+        ambient_occlusion_.visibility_pipeline = context.fixed.pipelines.visibility;
+        ambient_occlusion_.occlusion_pipeline = context.fixed.pipelines.occlusion;
+        scene.light = ambient_occlusion_.add_passes(context.graph, scene);
+    }
     for (const Effect& effect : view_.effects) {
         BYTEE_TRY(keep(scene.light, effect.add_passes(context.graph, scene)));
         const gpu::graph::TextureDesc& light = context.graph.texture(scene.light).desc;
