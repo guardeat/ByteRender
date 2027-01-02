@@ -28,9 +28,10 @@ jobs:
       CXX: g++
     steps:
       - uses: actions/checkout@v5
+      # llvm: its symbolizer names the functions in sanitizer reports, which the suppressions go by.
       - run: >-
           apt-get update && apt-get install -y --no-install-recommends cmake make pkgconf
-          glslang-tools libvulkan1 vulkan-validationlayers vulkan-tools mesa-vulkan-drivers
+          glslang-tools libvulkan1 vulkan-validationlayers vulkan-tools mesa-vulkan-drivers llvm
           libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libwayland-dev libwayland-bin
           libxkbcommon-dev wayland-protocols
       - run: vulkaninfo --summary

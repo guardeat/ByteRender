@@ -146,8 +146,7 @@ core::Result<Pipelines> create_pipelines(gpu::Device& device, gpu::Format target
 
 core::Result<Samplers> create_samplers(gpu::Device& device) {
     Samplers samplers;
-    // Costly on GPUs that are only software, and Mesa's (lavapipe) gets it wrong with bindless textures: black, or a
-    // crash.
+    // Costly on GPUs that are only software, and Mesa's (lavapipe) gets it wrong: textures come out black.
     const float anisotropy = device.adapter().type == gpu::AdapterType::Cpu ? 1.0f : 8.0f;
     BYTEE_TRY(
         keep(samplers.material, device.create_sampler({.max_anisotropy = anisotropy, .debug_name = "materials"})));
